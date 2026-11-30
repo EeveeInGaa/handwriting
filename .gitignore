@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+coverage/
+target/
+
+# Environment
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Vite
+*.tsbuildinfo
+
+# IDE
+.idea/

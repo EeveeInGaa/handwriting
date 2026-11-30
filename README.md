@@ -1,0 +1,79 @@
+# Handwriting
+
+A fun little browser app to paint and write.
+
+## Stack
+
+- React
+- Typescript
+- Biome
+- pnpm workspace
+- Tailwind
+- Vitest
+
+## Features
+
+Details, priorities and status: [docs/features.md](docs/features.md).
+
+**Drawing**
+
+- [ ] Preset colors
+- [ ] Custom colors (HSV picker and hex)
+- [ ] Line widths
+- [ ] Smoothing presets (off, light, medium, strong)
+- [ ] Opacity presets
+- [ ] Straight line on hold
+- [ ] Pressure and tilt capture
+
+**Eraser**
+
+- [ ] Eraser sizes
+- [ ] Whole-line and partial erasing
+
+**Selection**
+
+- [ ] Tap to select a stroke
+- [ ] Lasso and rectangle selection
+- [ ] Move and delete
+- [ ] Select all and deselect
+- [ ] Duplicate, copy and paste
+- [ ] Edit style of the selection
+- [ ] Rotate and scale with handles
+- [ ] Mirror horizontally and vertically
+
+**Canvas**
+
+- [ ] Square canvas, centered and scaled to fit
+- [ ] Strokes clipped exactly to the canvas
+- [ ] Palm rejection (pen beats touch, pen-only mode)
+- [ ] Paper backgrounds (blank, lines, square grid, dot grid) and paper color
+- [ ] Zoom and pan
+- [ ] Snap to grid
+
+**General**
+
+- [ ] Undo and redo (shortcuts, two- and three-finger tap)
+- [ ] Clear canvas, with undo
+- [ ] Preferences saved locally
+- [ ] Desktop shortcuts and tool keys
+- [ ] Hold a key to erase temporarily
+- [ ] Hover preview of brush tip and eraser
+- [ ] Empty state hint
+- [ ] Info panel and performance HUD
+- [ ] Document autosave
+- [ ] Stylus eraser tip switches to the eraser
+- [ ] Export as SVG and PNG
+
+**Platforms**
+
+- [ ] Web (desktop browsers, iPad Safari)
+- [ ] iPad and iPhone app (Expo)
+- [ ] Desktop app (Tauri)
+
+## Working with AI
+
+I build this project in collaboration with AI agents. I make the decisions on scope, architecture and design, and I write and refine code myself. Some core logic was first explored in an earlier private prototype, which is why several larger commits may arrive in quick succession.
+
+The agents follow a written contract, [AGENTS.md](AGENTS.md). We plan each step together: the agent proposes, I question and adjust, and then one of us or both implement it. The agents also act as a second perspective that challenges my ideas.
+
+I review every change and approve nothing I don't understand. Every commit is mine. Working with agents this way speeds up development while keeping quality and understanding high. Features and architecture might change over time.
