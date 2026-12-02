@@ -8,13 +8,16 @@
 		"check:fix": "biome check --write .",
 		"format": "biome format --write .",
 		"typecheck": "pnpm -r --if-present typecheck",
-		"verify": "pnpm check && pnpm typecheck"
+		"test": "pnpm -r --if-present test",
+		"verify": "pnpm check && pnpm typecheck && pnpm test"
 	},
 	"author": "EeveeInGaa",
 	"packageManager": "pnpm@12.23.0",
 	"type": "module",
 	"devDependencies": {
 		"@biomejs/biome": "2.6.9",
-		"typescript": "7.0.2"
+		"typescript": "7.0.2",
+		"vite": "8.4.0",
+		"vitest": "5.1.2"
 	}
 }

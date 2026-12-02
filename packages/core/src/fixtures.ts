@@ -1,0 +1,42 @@
+import type { Clock, IdGenerator } from './environment';
+import type { InkDocument, InkSample, Stroke, StrokeStyle } from './model';
+import { SCHEMA_VERSION } from './model';
+
+export const STYLE: StrokeStyle = {
+	color: '#1a1a1a',
+	width: 4,
+	opacity: 1,
+	smoothing: 0.3,
+};
+
+export function sequentialIds(prefix = 'id'): IdGenerator {
+	let next = 1;
+	return () => `${prefix}-${next++}`;
+}
+
+export function fixedClock(time: number): Clock {
+	return { now: () => time };
+}
+
+/** Samples on a diagonal, 8 ms apart. */
+export function samples(count: number): InkSample[] {
+	return Array.from({ length: count }, (_, i) => ({
+		x: i,
+		y: i * 2,
+		time: i * 8,
+		pressure: 0.5,
+	}));
+}
+
+export function stroke(id: string, count = 3): Stroke {
+	return { type: 'stroke', id, samples: samples(count), style: STYLE };
+}
+
+export function documentWith(...elements: Stroke[]): InkDocument {
+	return {
+		version: SCHEMA_VERSION,
+		createdAt: 1000,
+		updatedAt: 2000,
+		elements,
+	};
+}

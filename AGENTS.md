@@ -24,9 +24,10 @@ Run everything from the repository root. Package manager: **pnpm only** (version
 | Install               | `pnpm install`                       |
 | Lint and format check | `pnpm check` (fix: `pnpm check:fix`) |
 | Typecheck             | `pnpm typecheck`                     |
+| Tests                 | `pnpm test`                          |
 | All quality gates     | `pnpm verify`                        |
 
-Tooling is added when it is first needed, together with its script, and this table is updated in the same change. Reserved script names: `dev` (web dev server), `test` (Vitest), `build`. `pnpm verify` always runs every gate that exists.
+Tooling is added when it is first needed, together with its script, and this table is updated in the same change. Reserved script names: `dev` (web dev server), `build`. `pnpm verify` always runs every gate that exists.
 
 ## Repository layout
 
@@ -102,7 +103,7 @@ apps/web ──► packages/core
 
 ## Testing
 
-- Vitest (added with the first test). Tests sit next to the code as `*.test.ts` and describe behavior (`"erasing the middle of a stroke leaves two fragments"`), not implementation.
+- Vitest (`pnpm test`). Tests sit next to the code as `*.test.ts` and describe behavior (`"erasing the middle of a stroke leaves two fragments"`), not implementation.
 - `core` logic is covered by unit tests, including edge cases (empty input, a single sample, degenerate geometry, limits).
 - Every bug fix comes with a test that fails before the fix.
 - Fixtures are small, readable, built for the square canvas, and live in the package that uses them.
@@ -114,7 +115,7 @@ apps/web ──► packages/core
 2. **Plan.** Before any non-trivial change, give a short plan: goal, files, acceptance criteria, risks. Wait for approval.
 3. **Stay in scope.** Change only what the agreed step needs. Propose better ideas or follow-ups separately instead of widening the scope silently.
 4. **Implement** following the rules above.
-5. **Verify.** Run `pnpm verify` (check, typecheck, and test and build once they exist). For UI changes, also check in the browser. Report failures with their output; never claim a gate passed without running it.
+5. **Verify.** Run `pnpm verify` (check, typecheck and test; build joins once it exists). For UI changes, also check in the browser. Report failures with their output; never claim a gate passed without running it.
 6. **Hand over.** Summarize what changed, how it was verified, open points, and propose a commit message.
 
 Further rules:
