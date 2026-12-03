@@ -26,6 +26,12 @@ export type { SerializeResult } from './serialization';
 export { parseDocument, serializeDocument } from './serialization';
 export { getStrokeBounds } from './stroke-bounds';
 export type {
+	LiveStroke,
+	PenController,
+	PenControllerOptions,
+} from './tools/pen-controller';
+export { createPenController } from './tools/pen-controller';
+export type {
 	DocumentError,
 	DocumentErrorCode,
 	DocumentResult,

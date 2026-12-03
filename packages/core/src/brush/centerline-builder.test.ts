@@ -105,6 +105,21 @@ describe('createCenterlineBuilder', () => {
 		}
 	});
 
+	it('keeps the starting point of a stroke shorter than the settle distance', () => {
+		const input = [
+			{ x: 100, y: 100 },
+			{ x: 103, y: 101 },
+			{ x: 106, y: 104 },
+			{ x: 108, y: 109 },
+		];
+
+		for (const level of LEVELS) {
+			const line = build(input, level);
+			expect(line[0]).toEqual(input[0]);
+			expect(line.at(-1)).toEqual(input.at(-1));
+		}
+	});
+
 	it('removes more tremor with every level', () => {
 		const deviations = LEVELS.map((level) =>
 			meanDistanceFromY(build(shakyLine(), level), 500),
