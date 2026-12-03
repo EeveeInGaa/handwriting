@@ -1,7 +1,16 @@
+export type { Command, PositionedElement } from './commands';
+export { addElementsCommand, clearCommand } from './commands';
 export { createDocument, createStroke } from './create';
+export type {
+	EditorSnapshot,
+	EditorStore,
+	EditorStoreOptions,
+} from './editor-store';
+export { createEditorStore } from './editor-store';
 export type { Clock, IdGenerator } from './environment';
 export { CANVAS_BOUNDS } from './geometry/bounds';
 export type { Bounds, Point } from './geometry/types';
+export { HISTORY_LIMIT } from './history';
 export { LIMITS } from './limits';
 export type {
 	DocumentElement,

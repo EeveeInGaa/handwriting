@@ -18,6 +18,19 @@ export function fixedClock(time: number): Clock {
 	return { now: () => time };
 }
 
+/** A clock whose time can be set by the test. */
+export function manualClock(
+	start: number,
+): Clock & { set(time: number): void } {
+	let time = start;
+	return {
+		now: () => time,
+		set: (next) => {
+			time = next;
+		},
+	};
+}
+
 /** Samples on a diagonal, 8 ms apart. */
 export function samples(count: number): InkSample[] {
 	return Array.from({ length: count }, (_, i) => ({

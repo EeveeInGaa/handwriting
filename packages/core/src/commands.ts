@@ -1,0 +1,114 @@
+import type { DocumentElement, InkDocument } from './model';
+
+/** An element together with its position in the element list. */
+export type PositionedElement = {
+	readonly index: number;
+	readonly element: DocumentElement;
+};
+
+/**
+ * One change to the element list, stored as plain data so it can be applied,
+ * reverted and inspected without hidden state.
+ *
+ * Every edit is expressed as removing some elements and adding others: drawing
+ * only adds, clearing only removes, and replacing an element (for example with
+ * a moved copy under the same id) does both. `removed` holds positions in the
+ * list before the change, `added` positions in the list after it, so reverting
+ * puts every element back exactly where it was.
+ *
+ * The elements are kept as objects, never copied. Redo therefore restores the
+ * same objects with the same ids, and caches keyed by element identity stay valid.
+ */
+export type Command = {
+	readonly type: 'change-elements';
+	readonly removed: readonly PositionedElement[];
+	readonly added: readonly PositionedElement[];
+};
+
+/** A command that changes nothing. Such commands never become history entries. */
+export function isEmptyCommand(command: Command): boolean {
+	return command.removed.length === 0 && command.added.length === 0;
+}
+
+function withoutEntries(
+	elements: readonly DocumentElement[],
+	entries: readonly PositionedElement[],
+): readonly DocumentElement[] {
+	if (entries.length === 0) return elements;
+	const ids = new Set(entries.map((entry) => entry.element.id));
+	return elements.filter((element) => !ids.has(element.id));
+}
+
+/**
+ * Inserting in ascending index order lands each element on its recorded
+ * position, because every earlier position is already filled.
+ */
+function withEntries(
+	elements: readonly DocumentElement[],
+	entries: readonly PositionedElement[],
+): readonly DocumentElement[] {
+	if (entries.length === 0) return elements;
+	const result = [...elements];
+	const ascending = [...entries].sort((a, b) => a.index - b.index);
+	for (const { index, element } of ascending) {
+		result.splice(index, 0, element);
+	}
+	return result;
+}
+
+/**
+ * Applies a command to the elements. Timestamps are left alone: the editor
+ * store sets `updatedAt` with its clock. Commands are only valid on the
+ * document they were created for, which the history guarantees by applying
+ * and reverting them strictly in order.
+ */
+export function applyCommand(
+	document: InkDocument,
+	command: Command,
+): InkDocument {
+	const elements = withEntries(
+		withoutEntries(document.elements, command.removed),
+		command.added,
+	);
+	return { ...document, elements };
+}
+
+/** Exact inverse of `applyCommand`. */
+export function revertCommand(
+	document: InkDocument,
+	command: Command,
+): InkDocument {
+	const elements = withEntries(
+		withoutEntries(document.elements, command.added),
+		command.removed,
+	);
+	return { ...document, elements };
+}
+
+/**
+ * Appends elements on top of the existing ones. A pen gesture whose stroke was
+ * clipped into several runs adds all of them with one command.
+ */
+export function addElementsCommand(
+	document: InkDocument,
+	elements: readonly DocumentElement[],
+): Command {
+	const start = document.elements.length;
+	return {
+		type: 'change-elements',
+		removed: [],
+		added: elements.map((element, offset) => ({
+			index: start + offset,
+			element,
+		})),
+	};
+}
+
+/** Removes every element. On an empty document the command is empty. */
+export function clearCommand(document: InkDocument): Command {
+	return {
+		type: 'change-elements',
+		removed: document.elements.map((element, index) => ({ index, element })),
+		added: [],
+	};
+}

@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest';
+import type { Command } from './commands';
+import {
+	addElementsCommand,
+	applyCommand,
+	clearCommand,
+	isEmptyCommand,
+	revertCommand,
+} from './commands';
+import { documentWith, stroke } from './fixtures';
+
+const ids = (document: { elements: readonly { id: string }[] }) =>
+	document.elements.map((element) => element.id);
+
+describe('addElementsCommand', () => {
+	it('appends several strokes in one command, in the given order', () => {
+		const document = documentWith(stroke('a'));
+		const runs = [stroke('b'), stroke('c')];
+
+		const next = applyCommand(document, addElementsCommand(document, runs));
+
+		expect(ids(next)).toEqual(['a', 'b', 'c']);
+		expect(next.elements[1]).toBe(runs[0]);
+		expect(next.elements[2]).toBe(runs[1]);
+	});
+
+	it('is empty when there is nothing to add', () => {
+		const document = documentWith(stroke('a'));
+
+		expect(isEmptyCommand(addElementsCommand(document, []))).toBe(true);
+	});
+
+	it('is undone by reverting it', () => {
+		const document = documentWith(stroke('a'));
+		const command = addElementsCommand(document, [stroke('b'), stroke('c')]);
+
+		const back = revertCommand(applyCommand(document, command), command);
+
+		expect(back.elements).toEqual(document.elements);
+		expect(back.elements[0]).toBe(document.elements[0]);
+	});
+});
+
+describe('clearCommand', () => {
+	it('removes every element', () => {
+		const document = documentWith(stroke('a'), stroke('b'));
+
+		const next = applyCommand(document, clearCommand(document));
+
+		expect(next.elements).toEqual([]);
+	});
+
+	it('puts every element back in its original order when reverted', () => {
+		const original = [stroke('a'), stroke('b'), stroke('c')];
+		const document = documentWith(...original);
+		const command = clearCommand(document);
+
+		const back = revertCommand(applyCommand(document, command), command);
+
+		expect(back.elements).toHaveLength(3);
+		back.elements.forEach((element, i) => {
+			expect(element).toBe(original[i]);
+		});
+	});
+
+	it('is empty on an empty document', () => {
+		expect(isEmptyCommand(clearCommand(documentWith()))).toBe(true);
+	});
+});
+
+describe('applyCommand and revertCommand', () => {
+	it('restore removed elements at their original positions between the others', () => {
+		const a = stroke('a');
+		const b = stroke('b');
+		const c = stroke('c');
+		const d = stroke('d');
+		const document = documentWith(a, b, c, d, stroke('e'));
+		const command: Command = {
+			type: 'change-elements',
+			removed: [
+				{ index: 3, element: d },
+				{ index: 1, element: b },
+			],
+			added: [],
+		};
+
+		const removed = applyCommand(document, command);
+		const back = revertCommand(removed, command);
+
+		expect(ids(removed)).toEqual(['a', 'c', 'e']);
+		expect(ids(back)).toEqual(['a', 'b', 'c', 'd', 'e']);
+	});
+
+	it('replace an element in place when the same id is removed and added', () => {
+		const original = stroke('b', 3);
+		const moved = stroke('b', 5);
+		const document = documentWith(stroke('a'), original, stroke('c'));
+		const command: Command = {
+			type: 'change-elements',
+			removed: [{ index: 1, element: original }],
+			added: [{ index: 1, element: moved }],
+		};
+
+		const next = applyCommand(document, command);
+		const back = revertCommand(next, command);
+
+		expect(ids(next)).toEqual(['a', 'b', 'c']);
+		expect(next.elements[1]).toBe(moved);
+		expect(back.elements[1]).toBe(original);
+	});
+
+	it('replace one element by several fragments and back', () => {
+		const whole = stroke('w');
+		const fragments = [stroke('f1'), stroke('f2')];
+		const document = documentWith(stroke('a'), whole, stroke('z'));
+		const command: Command = {
+			type: 'change-elements',
+			removed: [{ index: 1, element: whole }],
+			added: fragments.map((element, i) => ({ index: 1 + i, element })),
+		};
+
+		const next = applyCommand(document, command);
+		const back = revertCommand(next, command);
+
+		expect(ids(next)).toEqual(['a', 'f1', 'f2', 'z']);
+		expect(ids(back)).toEqual(['a', 'w', 'z']);
+	});
+
+	it('leave timestamps and the input document untouched', () => {
+		const document = documentWith(stroke('a'));
+		const before = document.elements;
+
+		const next = applyCommand(document, clearCommand(document));
+
+		expect(next.createdAt).toBe(document.createdAt);
+		expect(next.updatedAt).toBe(document.updatedAt);
+		expect(document.elements).toBe(before);
+		expect(ids(document)).toEqual(['a']);
+	});
+});
