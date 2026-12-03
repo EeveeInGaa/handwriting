@@ -1,4 +1,5 @@
 import type { InkSample } from '../model';
+import { lerp } from './point';
 import type { Bounds, Point } from './types';
 
 export type ClippedSegment = {
@@ -112,10 +113,6 @@ export function clipSegment(
 		startT,
 		endT,
 	};
-}
-
-function lerp(a: number, b: number, t: number): number {
-	return a + (b - a) * t;
 }
 
 /** Interpolates an optional value. When only one sample has it, that value is kept. */

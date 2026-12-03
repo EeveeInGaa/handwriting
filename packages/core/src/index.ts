@@ -1,3 +1,4 @@
+export { getCenterline } from './centerline';
 export type { Command, PositionedElement } from './commands';
 export { addElementsCommand, clearCommand } from './commands';
 export { createDocument, createStroke } from './create';
