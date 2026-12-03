@@ -29,6 +29,30 @@ function zigzag(): Point[] {
 	}));
 }
 
+/** A circle with an input point only every `step` units, as fast movement reports it. */
+function sparseCircle(step: number): Point[] {
+	const radius = 120;
+	const count = Math.round((2 * Math.PI * radius) / step);
+	return Array.from({ length: count + 1 }, (_, i) => ({
+		x: 500 + radius * Math.cos((i / count) * 2 * Math.PI),
+		y: 500 + radius * Math.sin((i / count) * 2 * Math.PI),
+	}));
+}
+
+/** Largest change of direction from one segment of the line to the next, in degrees. */
+function sharpestTurn(points: readonly Point[]): number {
+	let sharpest = 0;
+	for (let i = 2; i < points.length; i++) {
+		const [a, b, c] = [points[i - 2], points[i - 1], points[i]];
+		if (a === undefined || b === undefined || c === undefined) continue;
+		const turn = Math.abs(
+			Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(b.y - a.y, b.x - a.x),
+		);
+		sharpest = Math.max(sharpest, Math.min(turn, 2 * Math.PI - turn));
+	}
+	return (sharpest * 180) / Math.PI;
+}
+
 /** Back and forth over the same few units, as when shading in place. */
 function scribble(): Point[] {
 	return Array.from({ length: 600 }, (_, i) => ({
@@ -73,10 +97,50 @@ describe('createCenterlineBuilder', () => {
 		}
 	});
 
-	it('keeps the input as it is when smoothing is off', () => {
+	it('passes through every input point when smoothing is off', () => {
 		const input = wave();
+		const line = build(input, 0);
 
-		expect(build(input, 0)).toEqual(input);
+		for (const point of input) expect(line).toContainEqual(point);
+	});
+
+	it('keeps straight input straight when smoothing is off', () => {
+		const input = [0, 3, 20, 21, 60, 100].map((x) => ({ x, y: 2 * x + 5 }));
+
+		for (const point of build(input, 0)) {
+			expect(point.y).toBeCloseTo(2 * point.x + 5, 9);
+		}
+	});
+
+	it('draws sparse round input without corners at every level', () => {
+		for (const level of LEVELS) {
+			const line = build(sparseCircle(20), level);
+
+			// Away from the ends, where the filter starts and the line settles.
+			expect(sharpestTurn(line.slice(10, -10))).toBeLessThan(2);
+		}
+	});
+
+	it('lets a curve bulge past its input points, but never past the canvas', () => {
+		const alongTheEdge = [
+			{ x: 100, y: 40 },
+			{ x: 140, y: 0 },
+			{ x: 180, y: 0 },
+			{ x: 220, y: 40 },
+		];
+		const arc = [
+			{ x: 400, y: 500 },
+			{ x: 480, y: 420 },
+			{ x: 520, y: 420 },
+			{ x: 600, y: 500 },
+		];
+
+		for (const point of build(alongTheEdge, 0)) {
+			expect(point.y).toBeGreaterThanOrEqual(0);
+		}
+		expect(Math.min(...build(arc, 0).map((point) => point.y))).toBeLessThan(
+			420,
+		);
 	});
 
 	it('skips repeated and invalid input', () => {
@@ -89,10 +153,15 @@ describe('createCenterlineBuilder', () => {
 			{ x: 20, y: 15 },
 		];
 
-		expect(build(input, 0)).toEqual([
-			{ x: 10, y: 10 },
-			{ x: 20, y: 15 },
-		]);
+		expect(build(input, 0)).toEqual(
+			build(
+				[
+					{ x: 10, y: 10 },
+					{ x: 20, y: 15 },
+				],
+				0,
+			),
+		);
 	});
 
 	it('starts and ends exactly on the input at every level', () => {
@@ -191,9 +260,11 @@ describe('createCenterlineBuilder', () => {
 		for (const level of LEVELS) {
 			for (const input of [shakyLine(), scribble()]) {
 				const builder = createCenterlineBuilder(level);
-				for (const point of [...input, ...input, ...input]) {
+				// There and back, so the line stays connected.
+				for (const point of [...input, ...[...input].reverse(), ...input]) {
 					builder.append(point);
-					expect(builder.tail().length).toBeLessThanOrEqual(34);
+					// At most 32 open points, the joint, the curve into the newest point and the preview.
+					expect(builder.tail().length).toBeLessThanOrEqual(40);
 				}
 			}
 		}

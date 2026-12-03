@@ -36,6 +36,23 @@ describe('getStrokeBounds', () => {
 		});
 	});
 
+	it('covers a curve that bulges past its samples', () => {
+		const arc: Stroke = {
+			...strokeThrough(
+				[
+					[400, 500],
+					[480, 420],
+					[520, 420],
+					[600, 500],
+				],
+				4,
+			),
+			style: { ...STYLE, width: 4, smoothing: 0 },
+		};
+
+		expect(getStrokeBounds(arc)?.minY).toBeLessThan(420 - 2);
+	});
+
 	it('gives a single sample the size of its cap', () => {
 		expect(getStrokeBounds(strokeThrough([[50, 60]], 8))).toEqual({
 			minX: 46,

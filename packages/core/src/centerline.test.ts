@@ -22,12 +22,12 @@ describe('getCenterline', () => {
 		expect(getCenterline(stroke)).toBe(getCenterline(stroke));
 	});
 
-	it('follows the samples exactly when the stroke has smoothing off', () => {
+	it('passes through every sample when the stroke has smoothing off', () => {
 		const stroke = curvedStroke(0);
+		const line = getCenterline(stroke);
 
-		expect(getCenterline(stroke)).toEqual(
-			stroke.samples.map(({ x, y }) => ({ x, y })),
-		);
+		for (const { x, y } of stroke.samples)
+			expect(line).toContainEqual({ x, y });
 	});
 
 	it('smooths by the amount in the stroke style', () => {
