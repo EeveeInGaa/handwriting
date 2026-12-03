@@ -42,7 +42,7 @@ Scope, priority and status of every feature, with the details an implementation 
 
 | Feature           | Priority | Status  | Notes                                                                                                                            |
 | ----------------- | -------- | ------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Square canvas     | Must     | Planned | Fixed logical size, centered in the viewport, scaled to fit.                                                                     |
+| Square canvas     | Must     | Done    | Fixed logical size, centered in the viewport, scaled to fit.                                                                     |
 | Exact clipping    | Must     | Planned | Strokes cannot leave the canvas.                                                                                                 |
 | Palm rejection    | Must     | Planned | One active ink pointer at a time. Pen beats touch. Pen-only drawing turns on after the first pen stroke and can be switched off. |
 | Paper backgrounds | Should   | Planned | Blank, lines, square grid, dot grid. Adjustable paper color.                                                                     |

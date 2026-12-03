@@ -6,6 +6,7 @@ A fun little browser app to paint and write.
 
 - React
 - Typescript
+- Vite
 - Biome
 - pnpm workspace
 - Tailwind
@@ -43,7 +44,7 @@ Details, priorities and status: [docs/features.md](docs/features.md).
 
 **Canvas**
 
-- [ ] Square canvas, centered and scaled to fit
+- [x] Square canvas, centered and scaled to fit
 - [ ] Strokes clipped exactly to the canvas
 - [ ] Palm rejection (pen beats touch, pen-only mode)
 - [ ] Paper backgrounds (blank, lines, square grid, dot grid) and paper color

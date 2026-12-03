@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+/* Only the tokens below exist: no default palette, so no color can slip in from outside them. */
+@theme {
+	--color-*: initial;
+}
+
+/*
+ * Design tokens. `static` emits every variable even when no utility uses it,
+ * because the canvas renderer reads some of them (paper, ink) from script.
+ * Ink colors are lowercase #rrggbb, the format strokes store.
+ */
+@theme static {
+	--color-surface: #e9e7e2;
+	--color-paper: #fdfcf9;
+	--color-edge: #d6d3cc;
+	--color-ink: #1f1f24;
+}
+
+@layer base {
+	html {
+		/* No rubber-band scrolling or pull-to-refresh while drawing near the edge. */
+		overscroll-behavior: none;
+	}
+}
+
+/* Fills the space it gets and makes that space measurable for `canvas-square`. */
+@utility canvas-frame {
+	display: grid;
+	place-items: center;
+	container-type: size;
+}
+
+/* The largest square that fits the frame, without any layout script. */
+@utility canvas-square {
+	inline-size: min(100cqi, 100cqb);
+	aspect-ratio: 1 / 1;
+}

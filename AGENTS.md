@@ -19,21 +19,23 @@ Principles, in priority order:
 
 Run everything from the repository root. Package manager: **pnpm only** (version pinned in `package.json`). Node version: `.node-version`.
 
-| Task                  | Command                              |
-| --------------------- | ------------------------------------ |
-| Install               | `pnpm install`                       |
-| Lint and format check | `pnpm check` (fix: `pnpm check:fix`) |
-| Typecheck             | `pnpm typecheck`                     |
-| Tests                 | `pnpm test`                          |
-| All quality gates     | `pnpm verify`                        |
+| Task                  | Command                                                         |
+| --------------------- | --------------------------------------------------------------- |
+| Install               | `pnpm install`                                                  |
+| Web dev server        | `pnpm dev` (on a tablet in the same network: `pnpm dev --host`) |
+| Production build      | `pnpm build`                                                    |
+| Lint and format check | `pnpm check` (fix: `pnpm check:fix`)                            |
+| Typecheck             | `pnpm typecheck`                                                |
+| Tests                 | `pnpm test`                                                     |
+| All quality gates     | `pnpm verify`                                                   |
 
-Tooling is added when it is first needed, together with its script, and this table is updated in the same change. Reserved script names: `dev` (web dev server), `build`. `pnpm verify` always runs every gate that exists.
+Tooling is added when it is first needed, together with its script, and this table is updated in the same change. `pnpm verify` always runs every gate that exists: check, typecheck, test and build.
 
 ## Repository layout
 
 ```text
 apps/
-  web/              Vite + React + Tailwind (added with the first UI). The only place that wires everything together.
+  web/              Vite + React + Tailwind. The only place that wires everything together.
     src/canvas/     Canvas 2D renderer: static layer (paper and committed ink) and live layer (active stroke, overlays).
     src/hooks/      Headless React hooks over the core store. No DOM APIs, so they can later move into a shared package.
     src/input/      Pointer adapter: normalization, arbitration, palm rejection.
@@ -115,7 +117,7 @@ apps/web ──► packages/core
 2. **Plan.** Before any non-trivial change, give a short plan: goal, files, acceptance criteria, risks. Wait for approval.
 3. **Stay in scope.** Change only what the agreed step needs. Propose better ideas or follow-ups separately instead of widening the scope silently.
 4. **Implement** following the rules above.
-5. **Verify.** Run `pnpm verify` (check, typecheck and test; build joins once it exists). For UI changes, also check in the browser. Report failures with their output; never claim a gate passed without running it.
+5. **Verify.** Run `pnpm verify` (check, typecheck, test and build). For UI changes, also check in the browser. Report failures with their output; never claim a gate passed without running it.
 6. **Hand over.** Summarize what changed, how it was verified, open points, and propose a commit message.
 
 Further rules:
