@@ -1,0 +1,113 @@
+import type { LiveStroke, Point, StrokeStyle } from '@handwriting/core';
+import { describe, expect, it } from 'vitest';
+import { createRecordingContext } from './fake-context';
+import { createLiveLayer } from './live-layer';
+
+const style: StrokeStyle = {
+	color: '#112233',
+	width: 4,
+	opacity: 0.5,
+	smoothing: 0,
+};
+
+function points(count: number, offset = 0): Point[] {
+	return Array.from({ length: count }, (_, index) => ({
+		x: offset + index,
+		y: 10,
+	}));
+}
+
+function live(frozen: readonly Point[], tail: readonly Point[]): LiveStroke {
+	return { style, frozen, tail };
+}
+
+function setup() {
+	const ink = createRecordingContext();
+	const tail = createRecordingContext();
+	const layer = createLiveLayer(ink, tail);
+	layer.setView({ size: 200, pixelsPerUnit: 2 });
+	ink.calls.length = 0;
+	tail.calls.length = 0;
+	return { ink, tail, layer };
+}
+
+describe('createLiveLayer', () => {
+	it('adds only the newly frozen points to the ink layer', () => {
+		const { ink, layer } = setup();
+		// The core hands out the same array for the whole stroke and only appends to it.
+		const frozen = points(10);
+		layer.draw(live(frozen, points(2, 9)));
+		ink.calls.length = 0;
+
+		frozen.push(...points(3, 10));
+		layer.draw(live(frozen, points(2, 12)));
+
+		// The three new points plus the last point drawn before, to join them.
+		expect(ink.pointsDrawn()).toBe(4);
+		expect(ink.calls).not.toContain('clearRect(0,0,200,200)');
+	});
+
+	it('redraws only the tail layer when no point was frozen', () => {
+		const { ink, tail, layer } = setup();
+		const frozen = points(5);
+		layer.draw(live(frozen, points(3, 4)));
+		ink.calls.length = 0;
+		tail.calls.length = 0;
+
+		layer.draw(live(frozen, points(4, 4)));
+
+		expect(ink.calls).toEqual([]);
+		expect(tail.calls).toContain('clearRect(0,0,200,200)');
+		expect(tail.pointsDrawn()).toBe(4);
+	});
+
+	it('starts over when a new stroke begins', () => {
+		const { ink, layer } = setup();
+		layer.draw(live(points(5), points(2, 4)));
+		ink.calls.length = 0;
+
+		layer.draw(live(points(2, 50), points(2, 51)));
+
+		expect(ink.calls).toContain('clearRect(0,0,200,200)');
+		expect(ink.pointsDrawn()).toBe(2);
+	});
+
+	it('draws a stroke of a single point as a dot', () => {
+		const { tail, layer } = setup();
+
+		layer.draw(live([], [{ x: 5, y: 6 }]));
+
+		expect(tail.calls).toContain(`arc(5,6,2,0,${2 * Math.PI})`);
+		expect(tail.calls).toContain('fill()');
+	});
+
+	it('clears both layers once when the stroke ends', () => {
+		const { ink, tail, layer } = setup();
+		layer.draw(live(points(3), points(2, 2)));
+		ink.calls.length = 0;
+		tail.calls.length = 0;
+
+		layer.draw(undefined);
+		layer.draw(undefined);
+
+		expect(ink.calls.filter((call) => call.startsWith('clearRect'))).toEqual([
+			'clearRect(0,0,200,200)',
+		]);
+		expect(tail.calls.filter((call) => call.startsWith('clearRect'))).toEqual([
+			'clearRect(0,0,200,200)',
+		]);
+	});
+
+	it('repaints the whole frozen part after the view changes', () => {
+		const { ink, layer } = setup();
+		const frozen = points(6);
+		layer.draw(live(frozen, points(2, 5)));
+
+		layer.setView({ size: 400, pixelsPerUnit: 4 });
+		ink.calls.length = 0;
+		layer.draw(live(frozen, points(2, 5)));
+
+		expect(ink.pointsDrawn()).toBe(6);
+		expect(ink.calls).toContain('setTransform(4,0,0,4,0,0)');
+	});
+});

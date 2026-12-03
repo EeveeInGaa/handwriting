@@ -36,3 +36,14 @@
 	inline-size: min(100cqi, 100cqb);
 	aspect-ratio: 1 / 1;
 }
+
+/*
+ * The drawing surface handles every touch itself: no scrolling, zooming,
+ * text selection or the iOS callout menu on a long press.
+ */
+@utility ink-surface {
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}

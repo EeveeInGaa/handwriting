@@ -1,0 +1,55 @@
+export type PointerKind = 'mouse' | 'pen' | 'touch';
+
+/**
+ * What to do with a new contact: start a stroke, end the active touch stroke
+ * and start a new one for the pen that replaces it, or leave it alone.
+ */
+export type ContactDecision = 'begin' | 'replace' | 'ignore';
+
+/**
+ * Decides which pointer may ink. Exactly one pointer inks at a time. A pen
+ * replaces an active touch, because a touch that is already down while a pen
+ * lands is most likely the palm. After the first pen stroke, touch no longer
+ * inks ("pen-only"). Any other extra contact is ignored and never disturbs the
+ * active stroke.
+ */
+export type Arbiter = {
+	/** `button` follows `PointerEvent.button`: only 0 (main button, pen tip, finger) inks. */
+	down(pointerId: number, kind: PointerKind, button: number): ContactDecision;
+	/** Whether the given pointer is the one that inks. */
+	owns(pointerId: number): boolean;
+	/** Releases the active pointer. Returns false for any other pointer. */
+	release(pointerId: number): boolean;
+};
+
+export function createArbiter(): Arbiter {
+	let active: { readonly id: number; readonly kind: PointerKind } | undefined;
+	let penOnly = false;
+
+	return {
+		down(pointerId, kind, button) {
+			if (button !== 0) return 'ignore';
+			if (kind === 'touch' && penOnly) return 'ignore';
+			if (active === undefined) {
+				active = { id: pointerId, kind };
+				return 'begin';
+			}
+			if (active.kind === 'touch' && kind === 'pen') {
+				active = { id: pointerId, kind };
+				return 'replace';
+			}
+			return 'ignore';
+		},
+
+		owns(pointerId) {
+			return active?.id === pointerId;
+		},
+
+		release(pointerId) {
+			if (active?.id !== pointerId) return false;
+			if (active.kind === 'pen') penOnly = true;
+			active = undefined;
+			return true;
+		},
+	};
+}

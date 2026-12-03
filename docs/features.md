@@ -40,14 +40,14 @@ Scope, priority and status of every feature, with the details an implementation 
 
 ## Canvas
 
-| Feature           | Priority | Status  | Notes                                                                                                                            |
-| ----------------- | -------- | ------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Square canvas     | Must     | Done    | Fixed logical size, centered in the viewport, scaled to fit.                                                                     |
-| Exact clipping    | Must     | Planned | Strokes cannot leave the canvas.                                                                                                 |
-| Palm rejection    | Must     | Planned | One active ink pointer at a time. Pen beats touch. Pen-only drawing turns on after the first pen stroke and can be switched off. |
-| Paper backgrounds | Should   | Planned | Blank, lines, square grid, dot grid. Adjustable paper color.                                                                     |
-| Zoom and pan      | Should   | Planned | Pinch, ⌘/Ctrl + scroll, and a "fit" button.                                                                                      |
-| Snap to grid      | Could    | Planned | Only for straight-line endpoints and for moving a selection.                                                                     |
+| Feature           | Priority | Status      | Notes                                                                                                                                                                                       |
+| ----------------- | -------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Square canvas     | Must     | Done        | Fixed logical size, centered in the viewport, scaled to fit.                                                                                                                                |
+| Exact clipping    | Must     | Done        | Strokes cannot leave the canvas.                                                                                                                                                            |
+| Palm rejection    | Must     | In progress | One active ink pointer at a time. Pen beats touch. Pen-only drawing turns on after the first pen stroke and can be switched off. Done except the switch, which comes with the pen settings. |
+| Paper backgrounds | Should   | Planned     | Blank, lines, square grid, dot grid. Adjustable paper color.                                                                                                                                |
+| Zoom and pan      | Should   | Planned     | Pinch, ⌘/Ctrl + scroll, and a "fit" button.                                                                                                                                                 |
+| Snap to grid      | Could    | Planned     | Only for straight-line endpoints and for moving a selection.                                                                                                                                |
 
 ## General
 
