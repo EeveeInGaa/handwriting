@@ -23,11 +23,19 @@ export function showsPenOnlySwitch(mode: PenOnlyMode): boolean {
 	return mode !== 'auto';
 }
 
+/**
+ * The hand that holds the pen. Tools and panels sit on the side of the other,
+ * free hand, so the writing hand never covers them.
+ */
+export const HANDS = ['right', 'left'] as const;
+export type Hand = (typeof HANDS)[number];
+
 /** The tool preferences the app keeps between visits. */
 export type Preferences = {
 	/** Style of the next stroke. */
 	readonly pen: StrokeStyle;
 	readonly penOnly: PenOnlyMode;
+	readonly hand: Hand;
 };
 
 export const PREFERENCES_KEY = 'handwriting:preferences';
@@ -39,7 +47,7 @@ export const MAX_PREFERENCES_LENGTH = 4096;
 export type PreferencesStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 export function defaultPreferences(palette: Palette): Preferences {
-	return { pen: defaultPenStyle(palette), penOnly: 'auto' };
+	return { pen: defaultPenStyle(palette), penOnly: 'auto', hand: 'right' };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -92,6 +100,7 @@ export function parsePreferences(
 			),
 		},
 		penOnly: oneOf(data.penOnly, PEN_ONLY_MODES, defaults.penOnly),
+		hand: oneOf(data.hand, HANDS, defaults.hand),
 	};
 }
 
@@ -101,6 +110,7 @@ export function serializePreferences(preferences: Preferences): string {
 		version: PREFERENCES_VERSION,
 		pen: { color, width, opacity, smoothing },
 		penOnly: preferences.penOnly,
+		hand: preferences.hand,
 	});
 }
 

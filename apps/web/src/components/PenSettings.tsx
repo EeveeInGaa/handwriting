@@ -33,7 +33,7 @@ const WIDTH_DOTS: Record<WidthPreset, string> = {
  * to the next stroke.
  */
 export function PenSettings({ preferences, palette }: PenSettingsProps) {
-	const { pen, penOnly } = useSyncExternalStore(
+	const { pen, penOnly, hand } = useSyncExternalStore(
 		preferences.subscribe,
 		preferences.getSnapshot,
 	);
@@ -68,7 +68,7 @@ export function PenSettings({ preferences, palette }: PenSettingsProps) {
 				role="dialog"
 				aria-label={strings.penSettings}
 				onToggle={(event) => setOpen(event.newState === 'open')}
-				className="inset-auto top-1/2 left-18 m-0 max-h-dvh w-60 -translate-y-1/2 overflow-y-auto rounded-2xl bg-paper p-4 text-ink shadow-md ring-1 ring-edge"
+				className={`inset-auto top-1/2 ${hand === 'left' ? 'right-18' : 'left-18'} m-0 max-h-dvh w-60 -translate-y-1/2 overflow-y-auto rounded-2xl bg-paper p-4 text-ink shadow-md ring-1 ring-edge`}
 			>
 				<div className="flex flex-col gap-4">
 					<PresetGroup
@@ -126,6 +126,17 @@ export function PenSettings({ preferences, palette }: PenSettingsProps) {
 						options={SMOOTHING_PRESET_IDS.map((id) => ({
 							value: SMOOTHING_PRESETS[id],
 							label: strings.smoothingNames[id],
+						}))}
+					/>
+					<PresetGroup
+						legend={strings.writingHand}
+						name="writing-hand"
+						columns={2}
+						value={hand}
+						onChange={(next) => preferences.setHand(next)}
+						options={(['left', 'right'] as const).map((value) => ({
+							value,
+							label: strings.handNames[value],
 						}))}
 					/>
 					{showsPenOnlySwitch(penOnly) && (

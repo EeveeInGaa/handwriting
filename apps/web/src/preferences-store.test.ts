@@ -6,6 +6,7 @@ import type { Timers } from './timers';
 const initial: Preferences = {
 	pen: { color: '#1f1f24', width: 4, opacity: 1, smoothing: 0.2 },
 	penOnly: 'auto',
+	hand: 'right',
 };
 
 /** Timers that run only when the test advances them. */
@@ -109,6 +110,16 @@ describe('createPreferencesStore', () => {
 		store.recordPenStroke();
 
 		expect(store.getSnapshot().penOnly).toBe('off');
+	});
+
+	it('switches the writing hand and saves it', () => {
+		const { store, saved } = setup();
+
+		store.setHand('left');
+		store.setHand('left');
+
+		expect(store.getSnapshot().hand).toBe('left');
+		expect(saved).toHaveLength(1);
 	});
 
 	it('stops notifying after unsubscribe', () => {

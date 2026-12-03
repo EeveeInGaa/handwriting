@@ -1,5 +1,5 @@
 import type { StrokeStyle } from '@handwriting/core';
-import type { PenOnlyMode, Preferences } from './preferences';
+import type { Hand, PenOnlyMode, Preferences } from './preferences';
 import type { Timers } from './timers';
 
 /**
@@ -13,6 +13,7 @@ export type PreferencesStore = {
 	/** Changes the style of the next stroke. The stroke in progress keeps its style. */
 	setPen(change: Partial<StrokeStyle>): void;
 	setPenOnly(mode: PenOnlyMode): void;
+	setHand(hand: Hand): void;
 	/** Called after a pen stroke: the first one turns `auto` pen-only into `on`. */
 	recordPenStroke(): void;
 };
@@ -85,6 +86,10 @@ export function createPreferencesStore(
 
 		setPenOnly(mode) {
 			if (mode !== snapshot.penOnly) update({ ...snapshot, penOnly: mode });
+		},
+
+		setHand(hand) {
+			if (hand !== snapshot.hand) update({ ...snapshot, hand });
 		},
 
 		recordPenStroke() {

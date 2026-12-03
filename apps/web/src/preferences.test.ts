@@ -20,6 +20,7 @@ const palette: Palette = [
 const chosen: Preferences = {
 	pen: { color: '#d03119', width: 14, opacity: 0.5, smoothing: 0.7 },
 	penOnly: 'off',
+	hand: 'left',
 };
 
 function memoryStorage(initial?: string): PreferencesStorage & {
@@ -63,11 +64,13 @@ describe('parsePreferences', () => {
 			version: 1,
 			pen: { color: '#123456', width: 5, opacity: 0.5, smoothing: '0.4' },
 			penOnly: 'on',
+			hand: 'both',
 		});
 
 		expect(parsePreferences(text, palette)).toEqual({
 			pen: { color: '#1f1f24', width: 4, opacity: 0.5, smoothing: 0.2 },
 			penOnly: 'on',
+			hand: 'right',
 		});
 	});
 
@@ -80,11 +83,25 @@ describe('parsePreferences', () => {
 		});
 	});
 
+	it('reads records written before the writing hand existed as right-handed', () => {
+		const text = JSON.stringify({
+			version: 1,
+			pen: chosen.pen,
+			penOnly: 'off',
+		});
+
+		expect(parsePreferences(text, palette)).toEqual({
+			...chosen,
+			hand: 'right',
+		});
+	});
+
 	it('drops unknown fields', () => {
 		const text = JSON.stringify({
 			version: 1,
 			pen: { ...chosen.pen, extra: true },
 			penOnly: 'off',
+			hand: 'left',
 			theme: 'dark',
 		});
 
@@ -93,10 +110,11 @@ describe('parsePreferences', () => {
 });
 
 describe('defaultPreferences', () => {
-	it('starts with the default pen and pen-only on automatically', () => {
+	it('starts with the default pen, pen-only on automatically and the right hand', () => {
 		expect(defaultPreferences(palette)).toEqual({
 			pen: { color: '#1f1f24', width: 4, opacity: 1, smoothing: 0.2 },
 			penOnly: 'auto',
+			hand: 'right',
 		});
 	});
 });

@@ -1,5 +1,5 @@
 import type { EditorStore, PenController } from '@handwriting/core';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { ClearedHint } from './cleared-hint';
 import { CanvasActions } from './components/CanvasActions';
 import { DrawingSurface } from './components/DrawingSurface';
@@ -28,7 +28,9 @@ type AppProps = {
 /**
  * The app shell: one square sheet of paper, centered and scaled to fit the
  * window, between two side columns of equal width. The pen and its settings
- * sit on the left, canvas actions on the right.
+ * sit on the side of the free hand, canvas actions on the other side. For a
+ * left hand the row is mirrored with CSS only: moving an open panel in the DOM
+ * would close it, and the focus order stays tools, paper, actions either way.
  */
 export function App({
 	store,
@@ -41,6 +43,10 @@ export function App({
 	apple,
 }: AppProps) {
 	const mainRef = useRef<HTMLElement>(null);
+	const hand = useSyncExternalStore(
+		preferences.subscribe,
+		() => preferences.getSnapshot().hand,
+	);
 	useEffect(() => attachShortcuts(window, actions, apple), [actions, apple]);
 	useEffect(() => {
 		const root = mainRef.current;
@@ -55,7 +61,10 @@ export function App({
 
 	return (
 		// No browser zoom or scrolling anywhere: fingers tap to undo, even beside the paper.
-		<main ref={mainRef} className="flex h-dvh w-dvw touch-none bg-surface">
+		<main
+			ref={mainRef}
+			className={`flex h-dvh w-dvw touch-none bg-surface ${hand === 'left' ? 'flex-row-reverse' : ''}`}
+		>
 			<h1 className="sr-only">{strings.appName}</h1>
 			<div className="grid w-16 shrink-0 place-items-center">
 				<PenSettings preferences={preferences} palette={palette} />
@@ -73,6 +82,7 @@ export function App({
 					store={store}
 					actions={actions}
 					hint={hint}
+					hand={hand}
 					apple={apple}
 				/>
 			</div>

@@ -19,6 +19,8 @@ export const strings = {
 	opacity: 'Opacity',
 	smoothing: 'Smoothing',
 	penOnly: 'Draw with pen only',
+	writingHand: 'Writing hand',
+	handNames: { left: 'Left', right: 'Right' },
 	penOnlyHint: 'Fingers no longer draw, so a resting hand leaves no marks.',
 	/** Names of the preset colors, keyed like `PEN_COLOR_IDS`. */
 	colorNames: {

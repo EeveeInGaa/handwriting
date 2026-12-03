@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import type { ClearedHint as ClearedHintStore } from '../cleared-hint';
 import type { EditorActions } from '../editor-actions';
 import { useEditorState } from '../hooks/use-editor-state';
+import type { Hand } from '../preferences';
 import { strings } from '../strings';
 import { ActionButton } from './ActionButton';
 import { ClearedHint } from './ClearedHint';
@@ -12,6 +13,8 @@ type CanvasActionsProps = {
 	readonly store: EditorStore;
 	readonly actions: EditorActions;
 	readonly hint: ClearedHintStore;
+	/** The writing hand: the hint appears on the side of the other hand. */
+	readonly hand: Hand;
 	/** Whether the platform uses ⌘ for shortcuts. */
 	readonly apple: boolean;
 };
@@ -26,6 +29,7 @@ export function CanvasActions({
 	store,
 	actions,
 	hint,
+	hand,
 	apple,
 }: CanvasActionsProps) {
 	const canUndo = useEditorState(store, (state) => state.canUndo);
@@ -74,7 +78,7 @@ export function CanvasActions({
 				disabled={empty}
 			/>
 			{/* Right after the clear button in the tab order, wherever it is shown. */}
-			<ClearedHint hint={hint} onUndo={undoClear} />
+			<ClearedHint hint={hint} hand={hand} onUndo={undoClear} />
 		</fieldset>
 	);
 }
