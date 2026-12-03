@@ -20,6 +20,12 @@ export type Arbiter = {
 	owns(pointerId: number): boolean;
 	/** Releases the active pointer. Returns false for any other pointer. */
 	release(pointerId: number): boolean;
+	/**
+	 * Gives up an active touch stroke whose finger turned out to start a tap
+	 * with several fingers. The finger stays down but no longer inks. Pen and
+	 * mouse strokes are never given up. Returns whether a touch was given up.
+	 */
+	abandonTouch(): boolean;
 };
 
 export function createArbiter(): Arbiter {
@@ -48,6 +54,12 @@ export function createArbiter(): Arbiter {
 		release(pointerId) {
 			if (active?.id !== pointerId) return false;
 			if (active.kind === 'pen') penOnly = true;
+			active = undefined;
+			return true;
+		},
+
+		abandonTouch() {
+			if (active?.kind !== 'touch') return false;
 			active = undefined;
 			return true;
 		},

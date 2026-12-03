@@ -75,4 +75,24 @@ describe('createArbiter', () => {
 		expect(arbiter.release(1)).toBe(false);
 		expect(arbiter.down(2, 'mouse', 0)).toBe('begin');
 	});
+
+	it('gives up an active touch stroke, but never a pen or mouse stroke', () => {
+		const touch = createArbiter();
+		touch.down(1, 'touch', 0);
+		expect(touch.abandonTouch()).toBe(true);
+		expect(touch.owns(1)).toBe(false);
+		expect(touch.release(1)).toBe(false);
+		expect(touch.down(2, 'touch', 0)).toBe('begin');
+
+		const pen = createArbiter();
+		pen.down(1, 'pen', 0);
+		expect(pen.abandonTouch()).toBe(false);
+		expect(pen.owns(1)).toBe(true);
+
+		const mouse = createArbiter();
+		mouse.down(1, 'mouse', 0);
+		expect(mouse.abandonTouch()).toBe(false);
+		expect(mouse.abandonTouch()).toBe(false);
+		expect(createArbiter().abandonTouch()).toBe(false);
+	});
 });

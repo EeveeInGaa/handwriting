@@ -5,6 +5,7 @@ import { layerView } from '../canvas/layer-view';
 import { createLiveLayer } from '../canvas/live-layer';
 import type { StaticLayerColors } from '../canvas/static-layer';
 import { drawStaticLayer } from '../canvas/static-layer';
+import type { EditorActions } from '../editor-actions';
 import { attachPointerAdapter } from '../input/pointer-adapter';
 import { defaultPenStyle, toHexColor } from '../pen-style';
 import { strings } from '../strings';
@@ -12,6 +13,8 @@ import { strings } from '../strings';
 type DrawingSurfaceProps = {
 	readonly store: EditorStore;
 	readonly pen: PenController;
+	/** Finger taps on the paper undo and redo. */
+	readonly actions: EditorActions;
 };
 
 function readToken(name: string): string {
@@ -51,6 +54,7 @@ function mountSurface(
 	elements: SurfaceElements,
 	store: EditorStore,
 	pen: PenController,
+	actions: EditorActions,
 ): () => void {
 	const { surface, staticCanvas, live, inkCanvas, tailCanvas } = elements;
 	const colors: StaticLayerColors = { paper: readToken('--color-paper') };
@@ -127,6 +131,7 @@ function mountSurface(
 		pen,
 		style: () => style,
 		onChange: scheduleFrame,
+		onFingerTap: (tap) => actions[tap](),
 	});
 
 	return () => {
@@ -144,7 +149,7 @@ function mountSurface(
  * static layer (paper and committed strokes) and the two canvases of the live
  * layer.
  */
-export function DrawingSurface({ store, pen }: DrawingSurfaceProps) {
+export function DrawingSurface({ store, pen, actions }: DrawingSurfaceProps) {
 	const surfaceRef = useRef<HTMLDivElement>(null);
 	const staticRef = useRef<HTMLCanvasElement>(null);
 	const liveRef = useRef<HTMLDivElement>(null);
@@ -164,8 +169,9 @@ export function DrawingSurface({ store, pen }: DrawingSurfaceProps) {
 			{ surface, staticCanvas, live, inkCanvas, tailCanvas },
 			store,
 			pen,
+			actions,
 		);
-	}, [store, pen]);
+	}, [store, pen, actions]);
 
 	return (
 		<div

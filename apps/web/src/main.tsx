@@ -3,6 +3,9 @@ import { createEditorStore, createPenController } from '@handwriting/core';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { createClearedHint } from './cleared-hint';
+import { createEditorActions } from './editor-actions';
+import { isApplePlatform } from './input/shortcuts';
 
 /**
  * Random UUID v4. `crypto.randomUUID` exists only in secure contexts, so a page
@@ -22,6 +25,15 @@ function nextId(): string {
 
 const store = createEditorStore({ clock: { now: () => Date.now() } });
 const pen = createPenController({ store, nextId });
+const hint = createClearedHint({
+	store,
+	timers: {
+		setTimeout: (callback, delay) => window.setTimeout(callback, delay),
+		clearTimeout: (handle) => window.clearTimeout(handle),
+	},
+});
+const actions = createEditorActions({ store, pen, onCleared: hint.show });
+const apple = isApplePlatform(navigator.platform);
 
 const container = document.getElementById('root');
 if (container === null) {
@@ -30,6 +42,6 @@ if (container === null) {
 
 createRoot(container).render(
 	<StrictMode>
-		<App store={store} pen={pen} />
+		<App store={store} pen={pen} actions={actions} hint={hint} apple={apple} />
 	</StrictMode>,
 );

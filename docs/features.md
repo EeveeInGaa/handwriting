@@ -51,19 +51,19 @@ Scope, priority and status of every feature, with the details an implementation 
 
 ## General
 
-| Feature                      | Priority | Status  | Notes                                                                                                              |
-| ---------------------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
-| Undo and redo                | Must     | Planned | One history entry per gesture. ⌘Z / ⇧⌘Z (Ctrl+Z / Ctrl+Shift+Z), two-finger tap to undo, three-finger tap to redo. |
-| Clear canvas                 | Must     | Planned | Undoable. Shows a short "Cleared · Undo" hint. Does nothing on an empty canvas.                                    |
-| Persist preferences          | Must     | Planned | Tool settings in `localStorage`.                                                                                   |
-| Desktop shortcuts            | Must     | Planned | Undo/redo, tool keys (for example P, E, S).                                                                        |
-| Hold to erase temporarily    | Should   | Planned | Holding a key switches to the eraser until it is released.                                                         |
-| Hover preview                | Should   | Planned | Shows the brush tip or eraser outline under a hovering pen or the mouse.                                           |
-| Empty state                  | Should   | Planned | Short hint on an empty canvas.                                                                                     |
-| Info panel / performance HUD | Should   | Planned | Strokes, samples, document size, latency, FPS, live pressure and tilt, created and edited times.                   |
-| Autosave document            | Could    | Planned | Debounced, never during an active gesture, with a size limit.                                                      |
-| Tablet eraser tip            | Could    | Planned | The eraser end of a stylus switches to the eraser automatically.                                                   |
-| Export SVG and PNG           | Could    | Planned | Later. Built from the same path data as rendering.                                                                 |
+| Feature                      | Priority | Status      | Notes                                                                                                                                                                                                               |
+| ---------------------------- | -------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Undo and redo                | Must     | In progress | One history entry per gesture. ⌘Z / ⇧⌘Z (Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y), two-finger tap to undo, three-finger tap to redo. Buttons on the right of the canvas. Done except confirming the finger taps on an iPad. |
+| Clear canvas                 | Must     | Done        | Undoable. Shows a short "Cleared · Undo" hint. Does nothing on an empty canvas.                                                                                                                                     |
+| Persist preferences          | Must     | Planned     | Tool settings in `localStorage`.                                                                                                                                                                                    |
+| Desktop shortcuts            | Must     | In progress | Undo/redo, tool keys (for example P, E, S). Undo and redo work; tool keys come with the tools.                                                                                                                      |
+| Hold to erase temporarily    | Should   | Planned     | Holding a key switches to the eraser until it is released.                                                                                                                                                          |
+| Hover preview                | Should   | Planned     | Shows the brush tip or eraser outline under a hovering pen or the mouse.                                                                                                                                            |
+| Empty state                  | Should   | Planned     | Short hint on an empty canvas.                                                                                                                                                                                      |
+| Info panel / performance HUD | Should   | Planned     | Strokes, samples, document size, latency, FPS, live pressure and tilt, created and edited times.                                                                                                                    |
+| Autosave document            | Could    | Planned     | Debounced, never during an active gesture, with a size limit.                                                                                                                                                       |
+| Tablet eraser tip            | Could    | Planned     | The eraser end of a stylus switches to the eraser automatically.                                                                                                                                                    |
+| Export SVG and PNG           | Could    | Planned     | Later. Built from the same path data as rendering.                                                                                                                                                                  |
 
 ## Platforms
 

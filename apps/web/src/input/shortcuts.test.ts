@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import type { KeyInput } from './shortcuts';
+import { isApplePlatform, isTextEntry, shortcutFor } from './shortcuts';
+
+function keys(key: string, modifiers: Partial<KeyInput> = {}): KeyInput {
+	return {
+		key,
+		code: `Key${key.toUpperCase()}`,
+		metaKey: false,
+		ctrlKey: false,
+		shiftKey: false,
+		altKey: false,
+		...modifiers,
+	};
+}
+
+describe('shortcutFor', () => {
+	it('uses ⌘Z and ⇧⌘Z on Apple platforms', () => {
+		expect(shortcutFor(keys('z', { metaKey: true }), true)).toBe('undo');
+		expect(
+			shortcutFor(keys('Z', { metaKey: true, shiftKey: true }), true),
+		).toBe('redo');
+	});
+
+	it('uses Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y elsewhere', () => {
+		expect(shortcutFor(keys('z', { ctrlKey: true }), false)).toBe('undo');
+		expect(
+			shortcutFor(keys('Z', { ctrlKey: true, shiftKey: true }), false),
+		).toBe('redo');
+		expect(shortcutFor(keys('y', { ctrlKey: true }), false)).toBe('redo');
+	});
+
+	it("ignores the other platform's modifier", () => {
+		expect(shortcutFor(keys('z', { ctrlKey: true }), true)).toBeUndefined();
+		expect(shortcutFor(keys('z', { metaKey: true }), false)).toBeUndefined();
+		expect(shortcutFor(keys('y', { metaKey: true }), true)).toBeUndefined();
+	});
+
+	it('ignores plain keys and combinations with Alt or both modifiers', () => {
+		expect(shortcutFor(keys('z'), true)).toBeUndefined();
+		expect(
+			shortcutFor(keys('z', { metaKey: true, altKey: true }), true),
+		).toBeUndefined();
+		expect(
+			shortcutFor(keys('z', { metaKey: true, ctrlKey: true }), true),
+		).toBeUndefined();
+		expect(shortcutFor(keys('x', { metaKey: true }), true)).toBeUndefined();
+	});
+
+	it('follows the layout: Z on a German keyboard sits where Y is in the US', () => {
+		const german = { ...keys('z', { metaKey: true }), code: 'KeyY' };
+
+		expect(shortcutFor(german, true)).toBe('undo');
+	});
+
+	it('falls back to the physical key on layouts without Latin letters', () => {
+		const cyrillic = { ...keys('я', { ctrlKey: true }), code: 'KeyZ' };
+
+		expect(shortcutFor(cyrillic, false)).toBe('undo');
+	});
+});
+
+describe('isApplePlatform', () => {
+	it('recognizes Macs, iPads and iPhones', () => {
+		expect(isApplePlatform('MacIntel')).toBe(true);
+		expect(isApplePlatform('iPad')).toBe(true);
+		expect(isApplePlatform('iPhone')).toBe(true);
+		expect(isApplePlatform('Win32')).toBe(false);
+		expect(isApplePlatform('Linux x86_64')).toBe(false);
+	});
+});
+
+describe('isTextEntry', () => {
+	it('treats text fields and editable content as text entry', () => {
+		expect(isTextEntry({ tagName: 'INPUT', type: 'text' })).toBe(true);
+		expect(isTextEntry({ tagName: 'INPUT', type: 'search' })).toBe(true);
+		expect(isTextEntry({ tagName: 'TEXTAREA' })).toBe(true);
+		expect(isTextEntry({ tagName: 'SELECT' })).toBe(true);
+		expect(isTextEntry({ tagName: 'DIV', isContentEditable: true })).toBe(true);
+	});
+
+	it('leaves buttons, checkboxes and the page itself to the shortcuts', () => {
+		expect(isTextEntry({ tagName: 'BUTTON' })).toBe(false);
+		expect(isTextEntry({ tagName: 'INPUT', type: 'checkbox' })).toBe(false);
+		expect(isTextEntry({ tagName: 'BODY' })).toBe(false);
+		expect(isTextEntry(null)).toBe(false);
+	});
+});
