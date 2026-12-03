@@ -1,10 +1,5 @@
 import type { EditorStore, InkDocument } from '@handwriting/core';
-
-/** Timer functions, injected so tests run without real time. */
-export type Timers = {
-	setTimeout(callback: () => void, delay: number): number;
-	clearTimeout(handle: number): void;
-};
+import type { Timers } from './timers';
 
 /** How long the hint stays, in milliseconds. */
 export const CLEARED_HINT_DURATION = 5000;

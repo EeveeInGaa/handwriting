@@ -15,6 +15,16 @@
 	--color-paper: #fdfcf9;
 	--color-edge: #d6d3cc;
 	--color-ink: #1f1f24;
+
+	/* Pen presets, in panel order. Strokes store these values, so changing one leaves existing strokes as drawn. */
+	--color-pen-graphite: #1f1f24;
+	--color-pen-red: #d03119;
+	--color-pen-orange: #ea7714;
+	--color-pen-yellow: #ffb03b;
+	--color-pen-green: #8ab661;
+	--color-pen-cyan: #2bbad6;
+	--color-pen-blue: #6182e3;
+	--color-pen-violet: #813c81;
 }
 
 @layer base {

@@ -1,10 +1,15 @@
 import type { EditorStore, PenController } from '@handwriting/core';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ClearedHint } from './cleared-hint';
 import { CanvasActions } from './components/CanvasActions';
 import { DrawingSurface } from './components/DrawingSurface';
+import { PenSettings } from './components/PenSettings';
 import type { EditorActions } from './editor-actions';
+import type { FingerTapDetector } from './input/finger-taps';
+import { attachFingerTaps } from './input/finger-taps';
 import { attachShortcuts } from './input/shortcuts';
+import type { Palette } from './pen-presets';
+import type { PreferencesStore } from './preferences-store';
 import { strings } from './strings';
 
 type AppProps = {
@@ -12,24 +17,56 @@ type AppProps = {
 	readonly pen: PenController;
 	readonly actions: EditorActions;
 	readonly hint: ClearedHint;
+	/** Two-finger taps anywhere undo, three-finger taps redo. */
+	readonly taps: FingerTapDetector;
+	readonly preferences: PreferencesStore;
+	readonly palette: Palette;
 	/** Whether the platform uses ⌘ for shortcuts. */
 	readonly apple: boolean;
 };
 
 /**
  * The app shell: one square sheet of paper, centered and scaled to fit the
- * window, between two side columns of equal width. Canvas actions sit on the
- * right; the tools will fill the left column.
+ * window, between two side columns of equal width. The pen and its settings
+ * sit on the left, canvas actions on the right.
  */
-export function App({ store, pen, actions, hint, apple }: AppProps) {
+export function App({
+	store,
+	pen,
+	actions,
+	hint,
+	taps,
+	preferences,
+	palette,
+	apple,
+}: AppProps) {
+	const mainRef = useRef<HTMLElement>(null);
 	useEffect(() => attachShortcuts(window, actions, apple), [actions, apple]);
+	useEffect(() => {
+		const root = mainRef.current;
+		if (root === null) return;
+		return attachFingerTaps({
+			root,
+			target: window,
+			taps,
+			onTap: (tap) => actions[tap](),
+		});
+	}, [taps, actions]);
 
 	return (
-		<main className="flex h-dvh w-dvw bg-surface">
+		// No browser zoom or scrolling anywhere: fingers tap to undo, even beside the paper.
+		<main ref={mainRef} className="flex h-dvh w-dvw touch-none bg-surface">
 			<h1 className="sr-only">{strings.appName}</h1>
-			<div className="w-16 shrink-0" />
+			<div className="grid w-16 shrink-0 place-items-center">
+				<PenSettings preferences={preferences} palette={palette} />
+			</div>
 			<div className="canvas-frame min-w-0 flex-1 py-4">
-				<DrawingSurface store={store} pen={pen} actions={actions} />
+				<DrawingSurface
+					store={store}
+					pen={pen}
+					taps={taps}
+					preferences={preferences}
+				/>
 			</div>
 			<div className="grid w-16 shrink-0 place-items-center">
 				<CanvasActions

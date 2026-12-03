@@ -7,6 +7,7 @@ export type Context2D = Pick<
 	| 'arc'
 	| 'beginPath'
 	| 'clearRect'
+	| 'drawImage'
 	| 'fill'
 	| 'fillRect'
 	| 'fillStyle'

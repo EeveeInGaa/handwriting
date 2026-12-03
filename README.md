@@ -18,11 +18,11 @@ Details, priorities and status: [docs/features.md](docs/features.md).
 
 **Drawing**
 
-- [ ] Preset colors
+- [x] Preset colors
 - [ ] Custom colors (HSV picker and hex)
-- [ ] Line widths
-- [ ] Smoothing presets (off, light, medium, strong)
-- [ ] Opacity presets
+- [x] Line widths
+- [x] Smoothing presets (off, light, medium, strong)
+- [x] Opacity presets
 - [ ] Straight line on hold
 - [ ] Pressure and tilt capture
 
@@ -46,16 +46,16 @@ Details, priorities and status: [docs/features.md](docs/features.md).
 
 - [x] Square canvas, centered and scaled to fit
 - [x] Strokes clipped exactly to the canvas
-- [ ] Palm rejection (pen beats touch, pen-only mode)
+- [x] Palm rejection (pen beats touch, pen-only mode)
 - [ ] Paper backgrounds (blank, lines, square grid, dot grid) and paper color
 - [ ] Zoom and pan
 - [ ] Snap to grid
 
 **General**
 
-- [ ] Undo and redo (shortcuts, two- and three-finger tap)
+- [x] Undo and redo (shortcuts, two- and three-finger tap)
 - [x] Clear canvas, with undo
-- [ ] Preferences saved locally
+- [x] Preferences saved locally
 - [ ] Desktop shortcuts and tool keys
 - [ ] Hold a key to erase temporarily
 - [ ] Hover preview of brush tip and eraser

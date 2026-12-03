@@ -5,7 +5,12 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { createClearedHint } from './cleared-hint';
 import { createEditorActions } from './editor-actions';
+import { createFingerTapDetector } from './input/finger-taps';
 import { isApplePlatform } from './input/shortcuts';
+import { readPalette } from './pen-presets';
+import { loadPreferences, savePreferences } from './preferences';
+import { createPreferencesStore } from './preferences-store';
+import type { Timers } from './timers';
 
 /**
  * Random UUID v4. `crypto.randomUUID` exists only in secure contexts, so a page
@@ -23,17 +28,37 @@ function nextId(): string {
 	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
+/** Even reading `localStorage` throws when the browser blocks storage. */
+function browserStorage(): Storage | undefined {
+	try {
+		return window.localStorage;
+	} catch {
+		return undefined;
+	}
+}
+
+function readToken(name: string): string {
+	return getComputedStyle(document.documentElement).getPropertyValue(name);
+}
+
+const timers: Timers = {
+	setTimeout: (callback, delay) => window.setTimeout(callback, delay),
+	clearTimeout: (handle) => window.clearTimeout(handle),
+};
 const store = createEditorStore({ clock: { now: () => Date.now() } });
 const pen = createPenController({ store, nextId });
-const hint = createClearedHint({
-	store,
-	timers: {
-		setTimeout: (callback, delay) => window.setTimeout(callback, delay),
-		clearTimeout: (handle) => window.clearTimeout(handle),
-	},
+const hint = createClearedHint({ store, timers });
+const palette = readPalette(readToken);
+const storage = browserStorage();
+const preferences = createPreferencesStore({
+	initial: loadPreferences(storage, palette),
+	save: (current) => savePreferences(storage, current),
+	busy: () => pen.getLive() !== undefined,
+	timers,
 });
 const actions = createEditorActions({ store, pen, onCleared: hint.show });
 const apple = isApplePlatform(navigator.platform);
+const taps = createFingerTapDetector();
 
 const container = document.getElementById('root');
 if (container === null) {
@@ -42,6 +67,15 @@ if (container === null) {
 
 createRoot(container).render(
 	<StrictMode>
-		<App store={store} pen={pen} actions={actions} hint={hint} apple={apple} />
+		<App
+			store={store}
+			pen={pen}
+			actions={actions}
+			hint={hint}
+			taps={taps}
+			preferences={preferences}
+			palette={palette}
+			apple={apple}
+		/>
 	</StrictMode>,
 );

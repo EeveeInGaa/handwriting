@@ -1,0 +1,139 @@
+import type { StrokeStyle } from '@handwriting/core';
+import type { Palette } from './pen-presets';
+import {
+	defaultPenStyle,
+	OPACITY_PRESETS,
+	SMOOTHING_PRESETS,
+	WIDTH_PRESETS,
+} from './pen-presets';
+
+/**
+ * Whether touch may ink. `auto` lets touch ink until the first pen stroke and
+ * then becomes `on`; `on` and `off` are the user's own choice and stay.
+ */
+export const PEN_ONLY_MODES = ['auto', 'on', 'off'] as const;
+export type PenOnlyMode = (typeof PEN_ONLY_MODES)[number];
+
+/**
+ * Whether the pen-only switch is worth showing. A page cannot tell whether a
+ * pen is paired, only whether one has touched it: until then (`auto`) the
+ * switch would have no effect, so devices without a pen never see it.
+ */
+export function showsPenOnlySwitch(mode: PenOnlyMode): boolean {
+	return mode !== 'auto';
+}
+
+/** The tool preferences the app keeps between visits. */
+export type Preferences = {
+	/** Style of the next stroke. */
+	readonly pen: StrokeStyle;
+	readonly penOnly: PenOnlyMode;
+};
+
+export const PREFERENCES_KEY = 'handwriting:preferences';
+export const PREFERENCES_VERSION = 1;
+/** Stored preferences take about 120 characters; anything far longer is not ours. */
+export const MAX_PREFERENCES_LENGTH = 4096;
+
+/** The part of the Web Storage API the preferences use. */
+export type PreferencesStorage = Pick<Storage, 'getItem' | 'setItem'>;
+
+export function defaultPreferences(palette: Palette): Preferences {
+	return { pen: defaultPenStyle(palette), penOnly: 'auto' };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** The value if it is one of the allowed ones, otherwise the fallback. */
+function oneOf<T>(value: unknown, allowed: readonly T[], fallback: T): T {
+	return (allowed as readonly unknown[]).includes(value)
+		? (value as T)
+		: fallback;
+}
+
+/**
+ * Reads stored preferences. It never throws: missing, unreadable, oversized or
+ * foreign data gives the defaults. Within a readable record each field is
+ * checked on its own and only values the panel offers are accepted, so one bad
+ * field falls back alone and the rest is kept. A color that is no longer in
+ * the palette falls back too.
+ */
+export function parsePreferences(
+	text: string | null,
+	palette: Palette,
+): Preferences {
+	const defaults = defaultPreferences(palette);
+	if (text === null || text.length > MAX_PREFERENCES_LENGTH) return defaults;
+
+	let data: unknown;
+	try {
+		data = JSON.parse(text);
+	} catch {
+		return defaults;
+	}
+	if (!isRecord(data) || data.version !== PREFERENCES_VERSION) return defaults;
+
+	const pen = isRecord(data.pen) ? data.pen : {};
+	return {
+		pen: {
+			color: oneOf(
+				pen.color,
+				palette.map((entry) => entry.color),
+				defaults.pen.color,
+			),
+			width: oneOf(pen.width, WIDTH_PRESETS, defaults.pen.width),
+			opacity: oneOf(pen.opacity, OPACITY_PRESETS, defaults.pen.opacity),
+			smoothing: oneOf(
+				pen.smoothing,
+				Object.values(SMOOTHING_PRESETS),
+				defaults.pen.smoothing,
+			),
+		},
+		penOnly: oneOf(data.penOnly, PEN_ONLY_MODES, defaults.penOnly),
+	};
+}
+
+export function serializePreferences(preferences: Preferences): string {
+	const { color, width, opacity, smoothing } = preferences.pen;
+	return JSON.stringify({
+		version: PREFERENCES_VERSION,
+		pen: { color, width, opacity, smoothing },
+		penOnly: preferences.penOnly,
+	});
+}
+
+/**
+ * Loads the preferences, or the defaults when there is no storage or it fails
+ * (storage can be switched off, or throw in a private window).
+ */
+export function loadPreferences(
+	storage: PreferencesStorage | undefined,
+	palette: Palette,
+): Preferences {
+	let text: string | null = null;
+	try {
+		text = storage?.getItem(PREFERENCES_KEY) ?? null;
+	} catch {
+		// Unreadable storage behaves like empty storage.
+	}
+	return parsePreferences(text, palette);
+}
+
+/**
+ * Stores the preferences. Returns whether that worked; without storage the
+ * app keeps working with the preferences in memory.
+ */
+export function savePreferences(
+	storage: PreferencesStorage | undefined,
+	preferences: Preferences,
+): boolean {
+	if (storage === undefined) return false;
+	try {
+		storage.setItem(PREFERENCES_KEY, serializePreferences(preferences));
+		return true;
+	} catch {
+		return false;
+	}
+}

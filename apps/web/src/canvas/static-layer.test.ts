@@ -1,6 +1,8 @@
 import type { InkDocument, InkSample, Stroke } from '@handwriting/core';
 import { describe, expect, it } from 'vitest';
+import type { RecordingContext } from './fake-context';
 import { createRecordingContext } from './fake-context';
+import type { ScratchLayer } from './static-layer';
 import { drawStaticLayer } from './static-layer';
 
 function stroke(
@@ -24,13 +26,39 @@ function documentWith(...elements: Stroke[]): InkDocument {
 	return { version: 1, createdAt: 0, updatedAt: 0, elements };
 }
 
+/** A scratch layer whose image prints as `scratch` in recorded calls. */
+function scratchLayer(): ScratchLayer & { readonly context: RecordingContext } {
+	return {
+		context: createRecordingContext(),
+		image: { toString: () => 'scratch' } as unknown as CanvasImageSource,
+	};
+}
+
+/** Records the alpha each stroke and image copy was drawn with. */
+function recordAlphas(context: RecordingContext): string[] {
+	const alphas: string[] = [];
+	const stroke = context.stroke;
+	const drawImage = context.drawImage;
+	context.stroke = () => {
+		alphas.push(`stroke@${context.globalAlpha}`);
+		stroke();
+	};
+	context.drawImage = ((...args: unknown[]) => {
+		alphas.push(`image@${context.globalAlpha}`);
+		(drawImage as (...rest: unknown[]) => void)(...args);
+	}) as RecordingContext['drawImage'];
+	return alphas;
+}
+
 describe('drawStaticLayer', () => {
 	const view = { size: 512, pixelsPerUnit: 0.5 };
 
 	it('fills the whole buffer with the paper color', () => {
 		const context = createRecordingContext();
 
-		drawStaticLayer(context, view, documentWith(), { paper: '#fafafa' });
+		drawStaticLayer(context, scratchLayer(), view, documentWith(), {
+			paper: '#fafafa',
+		});
 
 		expect(context.calls).toEqual([
 			'setTransform(1,0,0,1,0,0)',
@@ -45,6 +73,7 @@ describe('drawStaticLayer', () => {
 
 		drawStaticLayer(
 			context,
+			scratchLayer(),
 			view,
 			documentWith(
 				stroke('a', [
@@ -62,28 +91,17 @@ describe('drawStaticLayer', () => {
 		expect(context.lineWidth).toBe(6);
 	});
 
-	it('applies the opacity of each stroke and resets it afterwards', () => {
+	it('draws opaque strokes directly, without the scratch layer', () => {
 		const context = createRecordingContext();
-		const alphas: number[] = [];
-		const record = context.stroke;
-		context.stroke = () => {
-			alphas.push(context.globalAlpha);
-			record();
-		};
+		const scratch = scratchLayer();
+		const alphas = recordAlphas(context);
 
 		drawStaticLayer(
 			context,
+			scratch,
 			view,
 			documentWith(
-				stroke(
-					'a',
-					[
-						{ x: 0, y: 0 },
-						{ x: 5, y: 5 },
-					],
-					0.4,
-				),
-				stroke('b', [
+				stroke('a', [
 					{ x: 0, y: 0 },
 					{ x: 5, y: 5 },
 				]),
@@ -91,8 +109,59 @@ describe('drawStaticLayer', () => {
 			{ paper: '#fafafa' },
 		);
 
-		expect(alphas).toEqual([0.4, 1]);
+		expect(alphas).toEqual(['stroke@1']);
+		expect(scratch.context.calls).toEqual([]);
+	});
+
+	it('draws a translucent stroke opaque on the scratch layer and blends it in once', () => {
+		const context = createRecordingContext();
+		const scratch = scratchLayer();
+		const alphas = recordAlphas(context);
+		const scratchAlphas = recordAlphas(scratch.context);
+
+		drawStaticLayer(
+			context,
+			scratch,
+			view,
+			documentWith(
+				stroke(
+					'a',
+					[
+						{ x: 100, y: 40 },
+						{ x: 200, y: 40 },
+					],
+					0.4,
+				),
+			),
+			{ paper: '#fafafa' },
+		);
+
+		// Bounds 97..203 × 37..43 units, at half scale 48.5..101.5 × 18.5..21.5
+		// pixels, widened to whole pixels plus one for anti-aliasing.
+		expect(scratch.context.calls).toContain('clearRect(47,17,56,6)');
+		expect(scratchAlphas).toEqual(['stroke@1']);
+		expect(alphas).toEqual(['image@0.4']);
+		expect(context.calls).toContain('drawImage(scratch,47,17,56,6,47,17,56,6)');
 		expect(context.globalAlpha).toBe(1);
+		expect(context.calls.at(-1)).toBe('setTransform(0.5,0,0,0.5,0,0)');
+	});
+
+	it('skips a translucent stroke that covers no pixels', () => {
+		const context = createRecordingContext();
+		const scratch = scratchLayer();
+
+		drawStaticLayer(
+			context,
+			scratch,
+			view,
+			documentWith(stroke('a', [], 0.5)),
+			{ paper: '#fafafa' },
+		);
+
+		expect(scratch.context.calls).toEqual([]);
+		expect(context.calls.some((call) => call.startsWith('drawImage'))).toBe(
+			false,
+		);
 	});
 
 	it('draws a stroke of one sample as a dot', () => {
@@ -100,6 +169,7 @@ describe('drawStaticLayer', () => {
 
 		drawStaticLayer(
 			context,
+			scratchLayer(),
 			view,
 			documentWith(stroke('a', [{ x: 8, y: 9 }])),
 			{

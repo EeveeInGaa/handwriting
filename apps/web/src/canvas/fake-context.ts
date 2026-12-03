@@ -28,6 +28,7 @@ export function createRecordingContext(): RecordingContext {
 		arc: record('arc'),
 		beginPath: record('beginPath'),
 		clearRect: record('clearRect'),
+		drawImage: record('drawImage'),
 		fill: record('fill'),
 		fillRect: record('fillRect'),
 		lineTo: record('lineTo'),

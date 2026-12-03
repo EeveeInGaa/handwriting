@@ -1,34 +1,28 @@
-import type { EditorStore, HexColor, PenController } from '@handwriting/core';
+import type { EditorStore, PenController } from '@handwriting/core';
 import { useEffect, useRef } from 'react';
 import type { LayerView } from '../canvas/layer-view';
 import { layerView } from '../canvas/layer-view';
 import { createLiveLayer } from '../canvas/live-layer';
-import type { StaticLayerColors } from '../canvas/static-layer';
+import type { ScratchLayer, StaticLayerColors } from '../canvas/static-layer';
 import { drawStaticLayer } from '../canvas/static-layer';
-import type { EditorActions } from '../editor-actions';
+import type { FingerTapDetector } from '../input/finger-taps';
 import { attachPointerAdapter } from '../input/pointer-adapter';
-import { defaultPenStyle, toHexColor } from '../pen-style';
+import type { PreferencesStore } from '../preferences-store';
 import { strings } from '../strings';
 
 type DrawingSurfaceProps = {
 	readonly store: EditorStore;
 	readonly pen: PenController;
-	/** Finger taps on the paper undo and redo. */
-	readonly actions: EditorActions;
+	/** Counts the fingers down, so a finger that starts a tap does not ink. */
+	readonly taps: FingerTapDetector;
+	/** Pen style and pen-only mode for new strokes. */
+	readonly preferences: PreferencesStore;
 };
 
 function readToken(name: string): string {
 	return getComputedStyle(document.documentElement)
 		.getPropertyValue(name)
 		.trim();
-}
-
-function readInkColor(): HexColor {
-	const color = toHexColor(readToken('--color-ink'));
-	if (color === undefined) {
-		throw new Error('The --color-ink token must be a #rrggbb color.');
-	}
-	return color;
 }
 
 function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
@@ -54,12 +48,18 @@ function mountSurface(
 	elements: SurfaceElements,
 	store: EditorStore,
 	pen: PenController,
-	actions: EditorActions,
+	taps: FingerTapDetector,
+	preferences: PreferencesStore,
 ): () => void {
 	const { surface, staticCanvas, live, inkCanvas, tailCanvas } = elements;
 	const colors: StaticLayerColors = { paper: readToken('--color-paper') };
-	const style = defaultPenStyle(readInkColor());
 	const staticContext = context2d(staticCanvas);
+	// Never shown: translucent strokes are drawn here before they are blended in.
+	const scratchCanvas = surface.ownerDocument.createElement('canvas');
+	const scratch: ScratchLayer = {
+		context: context2d(scratchCanvas),
+		image: scratchCanvas,
+	};
 	const liveLayer = createLiveLayer(
 		context2d(inkCanvas),
 		context2d(tailCanvas),
@@ -69,7 +69,7 @@ function mountSurface(
 
 	function drawStatic(): void {
 		drawnDocument = store.getSnapshot().document;
-		drawStaticLayer(staticContext, view, drawnDocument, colors);
+		drawStaticLayer(staticContext, scratch, view, drawnDocument, colors);
 	}
 
 	function drawLive(): void {
@@ -92,7 +92,7 @@ function mountSurface(
 			surface.getBoundingClientRect().width,
 			window.devicePixelRatio,
 		);
-		for (const canvas of [staticCanvas, inkCanvas, tailCanvas]) {
+		for (const canvas of [staticCanvas, scratchCanvas, inkCanvas, tailCanvas]) {
 			canvas.width = view.size;
 			canvas.height = view.size;
 		}
@@ -129,9 +129,14 @@ function mountSurface(
 	const detach = attachPointerAdapter({
 		element: surface,
 		pen,
-		style: () => style,
+		style: () => preferences.getSnapshot().pen,
 		onChange: scheduleFrame,
-		onFingerTap: (tap) => actions[tap](),
+		taps,
+		penOnly: () => preferences.getSnapshot().penOnly === 'on',
+		onPenStroke: preferences.recordPenStroke,
+		// The contact that dismisses an open panel (light dismiss) must not draw.
+		blocked: () =>
+			surface.ownerDocument.querySelector(':popover-open') !== null,
 	});
 
 	return () => {
@@ -149,7 +154,12 @@ function mountSurface(
  * static layer (paper and committed strokes) and the two canvases of the live
  * layer.
  */
-export function DrawingSurface({ store, pen, actions }: DrawingSurfaceProps) {
+export function DrawingSurface({
+	store,
+	pen,
+	taps,
+	preferences,
+}: DrawingSurfaceProps) {
 	const surfaceRef = useRef<HTMLDivElement>(null);
 	const staticRef = useRef<HTMLCanvasElement>(null);
 	const liveRef = useRef<HTMLDivElement>(null);
@@ -169,9 +179,10 @@ export function DrawingSurface({ store, pen, actions }: DrawingSurfaceProps) {
 			{ surface, staticCanvas, live, inkCanvas, tailCanvas },
 			store,
 			pen,
-			actions,
+			taps,
+			preferences,
 		);
-	}, [store, pen, actions]);
+	}, [store, pen, taps, preferences]);
 
 	return (
 		<div

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createFingerTapDetector } from './finger-taps';
+import type { FingerTap } from './finger-taps';
+import { attachFingerTaps, createFingerTapDetector } from './finger-taps';
 
 describe('createFingerTapDetector', () => {
 	it('turns a two-finger tap into undo', () => {
@@ -128,5 +129,91 @@ describe('createFingerTapDetector', () => {
 		expect(taps.up(7, 10)).toBeUndefined();
 		taps.cancel(7);
 		expect(taps.fingers()).toBe(0);
+	});
+});
+
+/** A pointer event stand-in with only the fields the listener reads. */
+function pointerEvent(
+	type: string,
+	pointerId: number,
+	x: number,
+	time: number,
+	pointerType = 'touch',
+): Event {
+	const event = new Event(type);
+	Object.defineProperties(event, {
+		pointerId: { value: pointerId },
+		pointerType: { value: pointerType },
+		clientX: { value: x },
+		clientY: { value: 100 },
+		timeStamp: { value: time },
+	});
+	return event;
+}
+
+function listenerSetup() {
+	const root = new EventTarget();
+	const target = new EventTarget();
+	const found: FingerTap[] = [];
+	const detach = attachFingerTaps({
+		root: root as HTMLElement,
+		target: target as Window,
+		taps: createFingerTapDetector(),
+		onTap: (tap) => found.push(tap),
+	});
+	return { root, target, found, detach };
+}
+
+describe('attachFingerTaps', () => {
+	it('recognizes a tap that starts anywhere in the root and ends on the window', () => {
+		const { root, target, found } = listenerSetup();
+
+		root.dispatchEvent(pointerEvent('pointerdown', 1, 10, 0));
+		root.dispatchEvent(pointerEvent('pointerdown', 2, 60, 20));
+		target.dispatchEvent(pointerEvent('pointerup', 1, 10, 100));
+		target.dispatchEvent(pointerEvent('pointerup', 2, 60, 110));
+
+		expect(found).toEqual(['undo']);
+	});
+
+	it('ignores a tap that moved or was cancelled', () => {
+		const { root, target, found } = listenerSetup();
+
+		root.dispatchEvent(pointerEvent('pointerdown', 1, 10, 0));
+		root.dispatchEvent(pointerEvent('pointerdown', 2, 60, 20));
+		target.dispatchEvent(pointerEvent('pointermove', 2, 90, 40));
+		target.dispatchEvent(pointerEvent('pointerup', 1, 10, 100));
+		target.dispatchEvent(pointerEvent('pointerup', 2, 90, 110));
+
+		root.dispatchEvent(pointerEvent('pointerdown', 3, 10, 200));
+		root.dispatchEvent(pointerEvent('pointerdown', 4, 60, 220));
+		target.dispatchEvent(pointerEvent('pointercancel', 3, 10, 250));
+		target.dispatchEvent(pointerEvent('pointerup', 4, 60, 260));
+
+		expect(found).toEqual([]);
+	});
+
+	it('counts nothing while a pen is down', () => {
+		const { root, target, found } = listenerSetup();
+
+		root.dispatchEvent(pointerEvent('pointerdown', 9, 300, 0, 'pen'));
+		root.dispatchEvent(pointerEvent('pointerdown', 1, 10, 10));
+		root.dispatchEvent(pointerEvent('pointerdown', 2, 60, 20));
+		target.dispatchEvent(pointerEvent('pointerup', 1, 10, 100));
+		target.dispatchEvent(pointerEvent('pointerup', 2, 60, 110));
+
+		expect(found).toEqual([]);
+	});
+
+	it('stops listening once detached', () => {
+		const { root, target, found, detach } = listenerSetup();
+		detach();
+
+		root.dispatchEvent(pointerEvent('pointerdown', 1, 10, 0));
+		root.dispatchEvent(pointerEvent('pointerdown', 2, 60, 20));
+		target.dispatchEvent(pointerEvent('pointerup', 1, 10, 100));
+		target.dispatchEvent(pointerEvent('pointerup', 2, 60, 110));
+
+		expect(found).toEqual([]);
 	});
 });

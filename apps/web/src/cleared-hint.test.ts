@@ -1,8 +1,8 @@
 import type { InkSample, StrokeStyle } from '@handwriting/core';
 import { createEditorStore, createPenController } from '@handwriting/core';
 import { describe, expect, it, vi } from 'vitest';
-import type { Timers } from './cleared-hint';
 import { createClearedHint } from './cleared-hint';
+import type { Timers } from './timers';
 
 const style: StrokeStyle = {
 	color: '#1f1f24',

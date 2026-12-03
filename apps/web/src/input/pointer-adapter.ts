@@ -1,8 +1,6 @@
 import type { InkSample, PenController, StrokeStyle } from '@handwriting/core';
-import type { PointerKind } from './arbitration';
-import { createArbiter } from './arbitration';
-import type { FingerTap } from './finger-taps';
-import { createFingerTapDetector } from './finger-taps';
+import { createArbiter, pointerKindOf } from './arbitration';
+import type { FingerTapDetector } from './finger-taps';
 import type { ScreenToDocument } from './normalize';
 import { screenToDocument, toInkSample } from './normalize';
 
@@ -14,18 +12,24 @@ export type PointerAdapterOptions = {
 	readonly style: () => StrokeStyle;
 	/** Called after every change to the stroke in progress, so the host can schedule a frame. */
 	readonly onChange: () => void;
-	/** Called when a tap with two or three fingers ends. */
-	readonly onFingerTap: (tap: FingerTap) => void;
+	/**
+	 * The app-wide finger tap detector. It sees every contact before the
+	 * adapter does; the adapter only asks it how many fingers are down.
+	 */
+	readonly taps: FingerTapDetector;
+	/** Whether touch is kept from inking. Read for every new contact. */
+	readonly penOnly: () => boolean;
+	/** Called after every pen stroke has ended. */
+	readonly onPenStroke: () => void;
+	/**
+	 * Whether new contacts are ignored, for example while a panel is open: the
+	 * contact that dismisses the panel then draws nothing.
+	 */
+	readonly blocked: () => boolean;
 };
 
-function kindOf(event: PointerEvent): PointerKind {
-	return event.pointerType === 'pen' || event.pointerType === 'touch'
-		? event.pointerType
-		: 'mouse';
-}
-
 /**
- * Turns pointer events on `element` into pen controller calls and finger taps.
+ * Turns pointer events on `element` into pen controller calls.
  * It is the only code that reads pointer events. Returns a function that
  * detaches it.
  *
@@ -37,9 +41,8 @@ function kindOf(event: PointerEvent): PointerKind {
 export function attachPointerAdapter(
 	options: PointerAdapterOptions,
 ): () => void {
-	const { element, pen, style, onChange, onFingerTap } = options;
-	const arbiter = createArbiter();
-	const taps = createFingerTapDetector();
+	const { element, pen, style, onChange, taps, onPenStroke, blocked } = options;
+	const arbiter = createArbiter({ penOnly: options.penOnly });
 	let transform: ScreenToDocument = screenToDocument({
 		left: 0,
 		top: 0,
@@ -63,16 +66,10 @@ export function attachPointerAdapter(
 	}
 
 	function onDown(event: PointerEvent): void {
-		const kind = kindOf(event);
-		taps.down(
-			event.pointerId,
-			kind,
-			event.clientX,
-			event.clientY,
-			event.timeStamp,
-		);
-		// Every contact is captured, so its lift reaches the tap detector even
-		// when it ends outside the surface.
+		if (blocked()) return;
+		const kind = pointerKindOf(event.pointerType);
+		// Every contact is captured, so its moves and lift keep coming here
+		// even when it leaves the surface.
 		element.setPointerCapture(event.pointerId);
 
 		// A second finger never inks. If it can still start a tap, the young
@@ -97,7 +94,6 @@ export function attachPointerAdapter(
 	}
 
 	function onMove(event: PointerEvent): void {
-		taps.move(event.pointerId, event.clientX, event.clientY);
 		if (!arbiter.owns(event.pointerId)) return;
 		pen.move(samplesOf(event), predictedOf(event));
 		onChange();
@@ -108,16 +104,16 @@ export function attachPointerAdapter(
 		if (keep) pen.end();
 		else pen.cancel();
 		onChange();
+		if (event.pointerType === 'pen') onPenStroke();
 	}
 
+	// The tap detector sees the lift afterwards, on the window, so a tap that
+	// ends here undoes only after the stroke has ended.
 	function onUp(event: PointerEvent): void {
-		const tap = taps.up(event.pointerId, event.timeStamp);
 		finish(event, true);
-		if (tap !== undefined) onFingerTap(tap);
 	}
 
 	function onCancel(event: PointerEvent): void {
-		taps.cancel(event.pointerId);
 		// The browser cancels touches it reclassifies as a palm, so a cancelled
 		// touch stroke is dropped. A cancelled pen or mouse stroke keeps its ink.
 		finish(event, event.pointerType !== 'touch');

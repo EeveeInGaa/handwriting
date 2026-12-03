@@ -1,0 +1,94 @@
+import type { StrokeStyle } from '@handwriting/core';
+import type { PenOnlyMode, Preferences } from './preferences';
+import type { Timers } from './timers';
+
+/**
+ * The current tool preferences as an external store for `useSyncExternalStore`.
+ * The pen panel reads and changes them; the pointer adapter reads the pen style
+ * only when a stroke begins, so drawing never goes through React.
+ */
+export type PreferencesStore = {
+	getSnapshot(): Preferences;
+	subscribe(listener: () => void): () => void;
+	/** Changes the style of the next stroke. The stroke in progress keeps its style. */
+	setPen(change: Partial<StrokeStyle>): void;
+	setPenOnly(mode: PenOnlyMode): void;
+	/** Called after a pen stroke: the first one turns `auto` pen-only into `on`. */
+	recordPenStroke(): void;
+};
+
+export type PreferencesStoreOptions = {
+	readonly initial: Preferences;
+	/** Writes the preferences to storage. */
+	readonly save: (preferences: Preferences) => void;
+	/** Whether a stroke is in progress. Nothing is saved while it is. */
+	readonly busy: () => boolean;
+	readonly timers: Timers;
+	/** How long to wait before trying again while a stroke is in progress, in milliseconds. */
+	readonly retryDelay?: number;
+};
+
+export const SAVE_RETRY_DELAY = 250;
+
+/**
+ * Every change is saved right away, unless a stroke is in progress: then saving
+ * waits until the stroke has ended, so storage never runs during a gesture.
+ * Changes made while waiting are saved together, as the latest state.
+ */
+export function createPreferencesStore(
+	options: PreferencesStoreOptions,
+): PreferencesStore {
+	const { save, busy, timers } = options;
+	const retryDelay = options.retryDelay ?? SAVE_RETRY_DELAY;
+	const listeners = new Set<() => void>();
+	let snapshot = options.initial;
+	let pending: number | undefined;
+
+	function flush(): void {
+		pending = undefined;
+		if (busy()) {
+			pending = timers.setTimeout(flush, retryDelay);
+			return;
+		}
+		save(snapshot);
+	}
+
+	function update(next: Preferences): void {
+		snapshot = next;
+		for (const listener of [...listeners]) listener();
+		if (pending === undefined) flush();
+	}
+
+	return {
+		getSnapshot: () => snapshot,
+
+		subscribe(listener) {
+			listeners.add(listener);
+			return () => {
+				listeners.delete(listener);
+			};
+		},
+
+		setPen(change) {
+			const pen = { ...snapshot.pen, ...change };
+			const current = snapshot.pen;
+			if (
+				pen.color === current.color &&
+				pen.width === current.width &&
+				pen.opacity === current.opacity &&
+				pen.smoothing === current.smoothing
+			) {
+				return;
+			}
+			update({ ...snapshot, pen });
+		},
+
+		setPenOnly(mode) {
+			if (mode !== snapshot.penOnly) update({ ...snapshot, penOnly: mode });
+		},
+
+		recordPenStroke() {
+			if (snapshot.penOnly === 'auto') update({ ...snapshot, penOnly: 'on' });
+		},
+	};
+}

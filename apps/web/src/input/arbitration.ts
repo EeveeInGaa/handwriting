@@ -1,5 +1,12 @@
 export type PointerKind = 'mouse' | 'pen' | 'touch';
 
+/** Maps `PointerEvent.pointerType`; anything unknown behaves like a mouse. */
+export function pointerKindOf(pointerType: string): PointerKind {
+	return pointerType === 'pen' || pointerType === 'touch'
+		? pointerType
+		: 'mouse';
+}
+
 /**
  * What to do with a new contact: start a stroke, end the active touch stroke
  * and start a new one for the pen that replaces it, or leave it alone.
@@ -9,9 +16,8 @@ export type ContactDecision = 'begin' | 'replace' | 'ignore';
 /**
  * Decides which pointer may ink. Exactly one pointer inks at a time. A pen
  * replaces an active touch, because a touch that is already down while a pen
- * lands is most likely the palm. After the first pen stroke, touch no longer
- * inks ("pen-only"). Any other extra contact is ignored and never disturbs the
- * active stroke.
+ * lands is most likely the palm. While pen-only is on, touch never inks. Any
+ * other extra contact is ignored and never disturbs the active stroke.
  */
 export type Arbiter = {
 	/** `button` follows `PointerEvent.button`: only 0 (main button, pen tip, finger) inks. */
@@ -28,14 +34,19 @@ export type Arbiter = {
 	abandonTouch(): boolean;
 };
 
-export function createArbiter(): Arbiter {
+export type ArbiterOptions = {
+	/** Whether touch is kept from inking. Read for every new contact. */
+	readonly penOnly?: () => boolean;
+};
+
+export function createArbiter(options: ArbiterOptions = {}): Arbiter {
+	const penOnly = options.penOnly ?? (() => false);
 	let active: { readonly id: number; readonly kind: PointerKind } | undefined;
-	let penOnly = false;
 
 	return {
 		down(pointerId, kind, button) {
 			if (button !== 0) return 'ignore';
-			if (kind === 'touch' && penOnly) return 'ignore';
+			if (kind === 'touch' && penOnly()) return 'ignore';
 			if (active === undefined) {
 				active = { id: pointerId, kind };
 				return 'begin';
@@ -53,7 +64,6 @@ export function createArbiter(): Arbiter {
 
 		release(pointerId) {
 			if (active?.id !== pointerId) return false;
-			if (active.kind === 'pen') penOnly = true;
 			active = undefined;
 			return true;
 		},

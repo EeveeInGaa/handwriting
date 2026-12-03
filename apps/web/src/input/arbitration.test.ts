@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createArbiter } from './arbitration';
+import { createArbiter, pointerKindOf } from './arbitration';
 
 describe('createArbiter', () => {
 	it('lets the first contact ink', () => {
@@ -46,23 +46,26 @@ describe('createArbiter', () => {
 		expect(arbiter.owns(1)).toBe(false);
 	});
 
-	it('turns on pen-only after the first pen stroke, so touch stops inking', () => {
+	it('keeps touch from inking while pen-only is on', () => {
+		let penOnly = true;
+		const arbiter = createArbiter({ penOnly: () => penOnly });
+
+		expect(arbiter.down(1, 'touch', 0)).toBe('ignore');
+		expect(arbiter.down(2, 'mouse', 0)).toBe('begin');
+		arbiter.release(2);
+		expect(arbiter.down(3, 'pen', 0)).toBe('begin');
+		arbiter.release(3);
+
+		penOnly = false;
+		expect(arbiter.down(4, 'touch', 0)).toBe('begin');
+	});
+
+	it('lets touch ink after pen strokes while pen-only is off', () => {
 		const arbiter = createArbiter();
 		arbiter.down(1, 'pen', 0);
 		arbiter.release(1);
 
-		expect(arbiter.down(2, 'touch', 0)).toBe('ignore');
-		expect(arbiter.down(3, 'mouse', 0)).toBe('begin');
-	});
-
-	it('keeps touch inking after touch and mouse strokes', () => {
-		const arbiter = createArbiter();
-		arbiter.down(1, 'touch', 0);
-		arbiter.release(1);
-		arbiter.down(2, 'mouse', 0);
-		arbiter.release(2);
-
-		expect(arbiter.down(3, 'touch', 0)).toBe('begin');
+		expect(arbiter.down(2, 'touch', 0)).toBe('begin');
 	});
 
 	it('releases only the active pointer', () => {
@@ -94,5 +97,14 @@ describe('createArbiter', () => {
 		expect(mouse.abandonTouch()).toBe(false);
 		expect(mouse.abandonTouch()).toBe(false);
 		expect(createArbiter().abandonTouch()).toBe(false);
+	});
+});
+
+describe('pointerKindOf', () => {
+	it('keeps pen and touch and treats anything else as a mouse', () => {
+		expect(pointerKindOf('pen')).toBe('pen');
+		expect(pointerKindOf('touch')).toBe('touch');
+		expect(pointerKindOf('mouse')).toBe('mouse');
+		expect(pointerKindOf('')).toBe('mouse');
 	});
 });

@@ -1,4 +1,5 @@
 import type { PointerKind } from './arbitration';
+import { pointerKindOf } from './arbitration';
 
 export type FingerTap = 'undo' | 'redo';
 
@@ -114,5 +115,63 @@ export function createFingerTapDetector(
 
 		multiFingerTapPossible: () =>
 			fingers.size >= 2 && candidate !== undefined && candidate.valid,
+	};
+}
+
+export type FingerTapListenerOptions = {
+	/** The area where taps may start, for example the whole app. */
+	readonly root: HTMLElement;
+	/** Receives moves and lifts wherever the contacts end. */
+	readonly target: Window;
+	readonly taps: FingerTapDetector;
+	readonly onTap: (tap: FingerTap) => void;
+};
+
+/**
+ * Feeds every contact inside `root` into the detector, so taps work anywhere
+ * in the app, not only on the paper. Contacts start in the capture phase, so
+ * the detector counts a finger before the drawing surface handles it. Moves and
+ * lifts are read on the window, where they arrive wherever the finger lifts;
+ * capturing the pointer instead would take clicks away from buttons. Returns a
+ * function that detaches the listeners.
+ */
+export function attachFingerTaps(
+	options: FingerTapListenerOptions,
+): () => void {
+	const { root, target, taps, onTap } = options;
+
+	function onDown(event: PointerEvent): void {
+		taps.down(
+			event.pointerId,
+			pointerKindOf(event.pointerType),
+			event.clientX,
+			event.clientY,
+			event.timeStamp,
+		);
+	}
+
+	function onMove(event: PointerEvent): void {
+		taps.move(event.pointerId, event.clientX, event.clientY);
+	}
+
+	function onUp(event: PointerEvent): void {
+		const tap = taps.up(event.pointerId, event.timeStamp);
+		if (tap !== undefined) onTap(tap);
+	}
+
+	function onCancel(event: PointerEvent): void {
+		taps.cancel(event.pointerId);
+	}
+
+	root.addEventListener('pointerdown', onDown, { capture: true });
+	target.addEventListener('pointermove', onMove);
+	target.addEventListener('pointerup', onUp);
+	target.addEventListener('pointercancel', onCancel);
+
+	return () => {
+		root.removeEventListener('pointerdown', onDown, { capture: true });
+		target.removeEventListener('pointermove', onMove);
+		target.removeEventListener('pointerup', onUp);
+		target.removeEventListener('pointercancel', onCancel);
 	};
 }
