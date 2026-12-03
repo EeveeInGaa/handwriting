@@ -2,7 +2,7 @@ import './theme.css';
 import { createEditorStore, createPenController } from '@handwriting/core';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './app';
+import { App } from './App';
 
 /**
  * Random UUID v4. `crypto.randomUUID` exists only in secure contexts, so a page

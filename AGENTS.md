@@ -89,7 +89,7 @@ apps/web ──► packages/core
 - TypeScript strict, as configured in `tsconfig.base.json`. No `any`, no non-null `!` without a comment explaining why it is safe, no `@ts-ignore` (use `@ts-expect-error` with a reason if unavoidable).
 - Only erasable TypeScript syntax: no `enum`, no `namespace`, no parameter properties. Use union types and `as const` objects.
 - ES modules, named exports. Default exports only where a tool requires them (for example config files).
-- File names in kebab-case. One main concern per file. Prefer small pure functions over classes, except for controllers with a clear lifecycle.
+- File names in kebab-case. React component files (`.tsx`) in PascalCase, named after the component they export (`DrawingSurface.tsx`); the entry `main.tsx` stays lowercase. Biome enforces both (`useFilenamingConvention`). One main concern per file. Prefer small pure functions over classes, except for controllers with a clear lifecycle.
 - Types for data shapes (`type`), `readonly` where data must not be mutated.
 - Comments explain _why_, not _what_. No commented-out code, no TODO without context.
 - Formatting and import order come from Biome. Never fight the formatter or disable a rule without a comment.

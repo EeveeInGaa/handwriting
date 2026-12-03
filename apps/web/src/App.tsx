@@ -1,5 +1,5 @@
 import type { EditorStore, PenController } from '@handwriting/core';
-import { DrawingSurface } from './components/drawing-surface';
+import { DrawingSurface } from './components/DrawingSurface';
 import { strings } from './strings';
 
 type AppProps = {
