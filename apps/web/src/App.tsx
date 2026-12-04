@@ -1,9 +1,13 @@
-import type { EditorStore, PenController } from '@handwriting/core';
+import type {
+	EditorStore,
+	EraserController,
+	PenController,
+} from '@handwriting/core';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { ClearedHint } from './cleared-hint';
 import { CanvasActions } from './components/CanvasActions';
 import { DrawingSurface } from './components/DrawingSurface';
-import { PenSettings } from './components/PenSettings';
+import { Tools } from './components/Tools';
 import type { EditorActions } from './editor-actions';
 import type { FingerTapDetector } from './input/finger-taps';
 import { attachFingerTaps } from './input/finger-taps';
@@ -15,6 +19,7 @@ import { strings } from './strings';
 type AppProps = {
 	readonly store: EditorStore;
 	readonly pen: PenController;
+	readonly eraser: EraserController;
 	readonly actions: EditorActions;
 	readonly hint: ClearedHint;
 	/** Two-finger taps anywhere undo, three-finger taps redo. */
@@ -27,14 +32,15 @@ type AppProps = {
 
 /**
  * The app shell: one square sheet of paper, centered and scaled to fit the
- * window, between two side columns of equal width. The pen and its settings
- * sit on the side of the free hand, canvas actions on the other side. For a
+ * window, between two side columns of equal width. The tools and their
+ * settings sit on the side of the free hand, canvas actions on the other side. For a
  * left hand the row is mirrored with CSS only: moving an open panel in the DOM
  * would close it, and the focus order stays tools, paper, actions either way.
  */
 export function App({
 	store,
 	pen,
+	eraser,
 	actions,
 	hint,
 	taps,
@@ -47,7 +53,21 @@ export function App({
 		preferences.subscribe,
 		() => preferences.getSnapshot().hand,
 	);
-	useEffect(() => attachShortcuts(window, actions, apple), [actions, apple]);
+	useEffect(
+		() =>
+			attachShortcuts(
+				window,
+				(action) => {
+					if (action === 'pen' || action === 'eraser') {
+						preferences.setTool(action);
+					} else {
+						actions[action]();
+					}
+				},
+				apple,
+			),
+		[actions, preferences, apple],
+	);
 	useEffect(() => {
 		const root = mainRef.current;
 		if (root === null) return;
@@ -67,12 +87,13 @@ export function App({
 		>
 			<h1 className="sr-only">{strings.appName}</h1>
 			<div className="grid w-16 shrink-0 place-items-center">
-				<PenSettings preferences={preferences} palette={palette} />
+				<Tools preferences={preferences} palette={palette} />
 			</div>
 			<div className="canvas-frame min-w-0 flex-1 py-4">
 				<DrawingSurface
 					store={store}
 					pen={pen}
+					eraser={eraser}
 					taps={taps}
 					preferences={preferences}
 				/>

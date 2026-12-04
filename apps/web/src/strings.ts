@@ -13,7 +13,19 @@ export const strings = {
 	cleared: 'Cleared',
 	undoClear: 'Undo clear',
 	clearedAnnouncement: 'Canvas cleared',
+	tools: 'Tools',
+	/** Names of the tools, keyed like `TOOLS`. */
+	toolNames: { pen: 'Pen', eraser: 'Eraser' },
+	/** The keys that pick a tool; the same on every platform. */
+	toolKeys: { pen: 'P', eraser: 'E' },
 	penSettings: 'Pen settings',
+	eraserSettings: 'Eraser settings',
+	eraserMode: 'Mode',
+	/** Names of the eraser modes, keyed like `ERASER_MODES`. */
+	eraserModeNames: { whole: 'Whole line', partial: 'Partial' },
+	eraserSize: 'Size',
+	/** Names of the eraser sizes, keyed by diameter in screen points. */
+	eraserSizeNames: { 8: 'Small', 16: 'Medium', 32: 'Large', 64: 'Extra large' },
 	color: 'Color',
 	width: 'Width',
 	opacity: 'Opacity',

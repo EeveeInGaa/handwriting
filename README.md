@@ -28,8 +28,8 @@ Details, priorities and status: [docs/features.md](docs/features.md).
 
 **Eraser**
 
-- [ ] Eraser sizes
-- [ ] Whole-line and partial erasing
+- [x] Eraser sizes
+- [x] Whole-line and partial erasing
 
 **Selection**
 

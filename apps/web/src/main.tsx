@@ -1,5 +1,9 @@
 import './theme.css';
-import { createEditorStore, createPenController } from '@handwriting/core';
+import {
+	createEditorStore,
+	createEraserController,
+	createPenController,
+} from '@handwriting/core';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
@@ -47,16 +51,20 @@ const timers: Timers = {
 };
 const store = createEditorStore({ clock: { now: () => Date.now() } });
 const pen = createPenController({ store, nextId });
+const eraser = createEraserController({ store, nextId });
+/** Whether a stroke or an erasing movement is in progress. */
+const busy = (): boolean =>
+	pen.getLive() !== undefined || eraser.getLive() !== undefined;
 const hint = createClearedHint({ store, timers });
 const palette = readPalette(readToken);
 const storage = browserStorage();
 const preferences = createPreferencesStore({
 	initial: loadPreferences(storage, palette),
 	save: (current) => savePreferences(storage, current),
-	busy: () => pen.getLive() !== undefined,
+	busy,
 	timers,
 });
-const actions = createEditorActions({ store, pen, onCleared: hint.show });
+const actions = createEditorActions({ store, busy, onCleared: hint.show });
 const apple = isApplePlatform(navigator.platform);
 const taps = createFingerTapDetector();
 
@@ -70,6 +78,7 @@ createRoot(container).render(
 		<App
 			store={store}
 			pen={pen}
+			eraser={eraser}
 			actions={actions}
 			hint={hint}
 			taps={taps}

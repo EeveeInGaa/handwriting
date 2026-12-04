@@ -1,4 +1,8 @@
-import type { EditorStore, PenController } from '@handwriting/core';
+import type {
+	EditorStore,
+	EraserController,
+	PenController,
+} from '@handwriting/core';
 import { useEffect, useRef } from 'react';
 import type { LayerView } from '../canvas/layer-view';
 import { layerView } from '../canvas/layer-view';
@@ -6,6 +10,7 @@ import { createLiveLayer } from '../canvas/live-layer';
 import type { ScratchLayer, StaticLayerColors } from '../canvas/static-layer';
 import { drawStaticLayer } from '../canvas/static-layer';
 import type { FingerTapDetector } from '../input/finger-taps';
+import { eraserTool, penTool } from '../input/ink-tools';
 import { attachPointerAdapter } from '../input/pointer-adapter';
 import type { PreferencesStore } from '../preferences-store';
 import { strings } from '../strings';
@@ -13,9 +18,10 @@ import { strings } from '../strings';
 type DrawingSurfaceProps = {
 	readonly store: EditorStore;
 	readonly pen: PenController;
+	readonly eraser: EraserController;
 	/** Counts the fingers down, so a finger that starts a tap does not ink. */
 	readonly taps: FingerTapDetector;
-	/** Pen style and pen-only mode for new strokes. */
+	/** Active tool, pen style, eraser settings and pen-only mode for new gestures. */
 	readonly preferences: PreferencesStore;
 };
 
@@ -48,11 +54,17 @@ function mountSurface(
 	elements: SurfaceElements,
 	store: EditorStore,
 	pen: PenController,
+	eraser: EraserController,
 	taps: FingerTapDetector,
 	preferences: PreferencesStore,
 ): () => void {
 	const { surface, staticCanvas, live, inkCanvas, tailCanvas } = elements;
 	const colors: StaticLayerColors = { paper: readToken('--color-paper') };
+	const outlineColor = readToken('--color-ink');
+	const tools = {
+		pen: penTool(pen, () => preferences.getSnapshot().pen),
+		eraser: eraserTool(eraser, () => preferences.getSnapshot().eraser),
+	};
 	const staticContext = context2d(staticCanvas);
 	// Never shown: translucent strokes are drawn here before they are blended in.
 	const scratchCanvas = surface.ownerDocument.createElement('canvas');
@@ -74,8 +86,11 @@ function mountSurface(
 
 	function drawLive(): void {
 		const stroke = pen.getLive();
+		const outline = eraser.getLive();
 		if (stroke !== undefined) live.style.opacity = String(stroke.style.opacity);
+		if (outline !== undefined) live.style.opacity = '1';
 		liveLayer.draw(stroke);
+		liveLayer.drawEraser(outline, outlineColor);
 	}
 
 	let frame = 0;
@@ -83,6 +98,9 @@ function mountSurface(
 		if (frame !== 0) return;
 		frame = requestAnimationFrame(() => {
 			frame = 0;
+			// Erases along the points of this frame. A change to the document
+			// redraws the static layer through the store subscription.
+			tools.eraser.flush();
 			drawLive();
 		});
 	}
@@ -128,8 +146,7 @@ function mountSurface(
 	watchPixelRatio();
 	const detach = attachPointerAdapter({
 		element: surface,
-		pen,
-		style: () => preferences.getSnapshot().pen,
+		tool: () => tools[preferences.getSnapshot().tool],
 		onChange: scheduleFrame,
 		taps,
 		penOnly: () => preferences.getSnapshot().penOnly === 'on',
@@ -142,6 +159,7 @@ function mountSurface(
 	return () => {
 		detach();
 		pen.cancel();
+		eraser.cancel();
 		unsubscribe();
 		observer.disconnect();
 		ratioQuery?.removeEventListener('change', onRatioChange);
@@ -157,6 +175,7 @@ function mountSurface(
 export function DrawingSurface({
 	store,
 	pen,
+	eraser,
 	taps,
 	preferences,
 }: DrawingSurfaceProps) {
@@ -179,10 +198,11 @@ export function DrawingSurface({
 			{ surface, staticCanvas, live, inkCanvas, tailCanvas },
 			store,
 			pen,
+			eraser,
 			taps,
 			preferences,
 		);
-	}, [store, pen, taps, preferences]);
+	}, [store, pen, eraser, taps, preferences]);
 
 	return (
 		<div

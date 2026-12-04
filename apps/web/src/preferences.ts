@@ -1,4 +1,6 @@
 import type { StrokeStyle } from '@handwriting/core';
+import type { EraserPreferences } from './eraser-presets';
+import { DEFAULT_ERASER, ERASER_MODES, ERASER_SIZES } from './eraser-presets';
 import type { Palette } from './pen-presets';
 import {
 	defaultPenStyle,
@@ -30,10 +32,20 @@ export function showsPenOnlySwitch(mode: PenOnlyMode): boolean {
 export const HANDS = ['right', 'left'] as const;
 export type Hand = (typeof HANDS)[number];
 
-/** The tool preferences the app keeps between visits. */
+/** The tools that act on the canvas. */
+export const TOOLS = ['pen', 'eraser'] as const;
+export type Tool = (typeof TOOLS)[number];
+
+/** The tool preferences. Everything but the active tool is kept between visits. */
 export type Preferences = {
+	/**
+	 * The active tool. It is not stored: the app always opens with the pen, so
+	 * a visitor never starts by erasing without noticing.
+	 */
+	readonly tool: Tool;
 	/** Style of the next stroke. */
 	readonly pen: StrokeStyle;
+	readonly eraser: EraserPreferences;
 	readonly penOnly: PenOnlyMode;
 	readonly hand: Hand;
 };
@@ -47,7 +59,13 @@ export const MAX_PREFERENCES_LENGTH = 4096;
 export type PreferencesStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 export function defaultPreferences(palette: Palette): Preferences {
-	return { pen: defaultPenStyle(palette), penOnly: 'auto', hand: 'right' };
+	return {
+		tool: 'pen',
+		pen: defaultPenStyle(palette),
+		eraser: DEFAULT_ERASER,
+		penOnly: 'auto',
+		hand: 'right',
+	};
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -84,7 +102,9 @@ export function parsePreferences(
 	if (!isRecord(data) || data.version !== PREFERENCES_VERSION) return defaults;
 
 	const pen = isRecord(data.pen) ? data.pen : {};
+	const eraser = isRecord(data.eraser) ? data.eraser : {};
 	return {
+		tool: defaults.tool,
 		pen: {
 			color: oneOf(
 				pen.color,
@@ -99,6 +119,10 @@ export function parsePreferences(
 				defaults.pen.smoothing,
 			),
 		},
+		eraser: {
+			mode: oneOf(eraser.mode, ERASER_MODES, defaults.eraser.mode),
+			size: oneOf(eraser.size, ERASER_SIZES, defaults.eraser.size),
+		},
 		penOnly: oneOf(data.penOnly, PEN_ONLY_MODES, defaults.penOnly),
 		hand: oneOf(data.hand, HANDS, defaults.hand),
 	};
@@ -109,6 +133,7 @@ export function serializePreferences(preferences: Preferences): string {
 	return JSON.stringify({
 		version: PREFERENCES_VERSION,
 		pen: { color, width, opacity, smoothing },
+		eraser: { mode: preferences.eraser.mode, size: preferences.eraser.size },
 		penOnly: preferences.penOnly,
 		hand: preferences.hand,
 	});

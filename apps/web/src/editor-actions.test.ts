@@ -19,7 +19,11 @@ function setup() {
 	const store = createEditorStore({ clock: { now: () => 1000 } });
 	const pen = createPenController({ store, nextId: () => `id-${++id}` });
 	const onCleared = vi.fn();
-	const actions = createEditorActions({ store, pen, onCleared });
+	const actions = createEditorActions({
+		store,
+		busy: () => pen.getLive() !== undefined,
+		onCleared,
+	});
 
 	function drawStroke(): void {
 		pen.begin(sample(100, 0), style);

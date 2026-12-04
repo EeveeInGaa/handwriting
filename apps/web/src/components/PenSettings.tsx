@@ -12,6 +12,8 @@ import { showsPenOnlySwitch } from '../preferences';
 import type { PreferencesStore } from '../preferences-store';
 import { strings } from '../strings';
 import { PresetGroup } from './PresetGroup';
+import { ToolButton } from './ToolButton';
+import { toolPanelClass } from './tool-panel';
 
 type PenSettingsProps = {
 	readonly preferences: PreferencesStore;
@@ -33,7 +35,7 @@ const WIDTH_DOTS: Record<WidthPreset, string> = {
  * to the next stroke.
  */
 export function PenSettings({ preferences, palette }: PenSettingsProps) {
-	const { pen, penOnly, hand } = useSyncExternalStore(
+	const { tool, pen, penOnly, hand } = useSyncExternalStore(
 		preferences.subscribe,
 		preferences.getSnapshot,
 	);
@@ -43,32 +45,30 @@ export function PenSettings({ preferences, palette }: PenSettingsProps) {
 
 	return (
 		<>
-			<div className="rounded-full bg-paper p-1 shadow-sm ring-1 ring-edge">
-				<button
-					type="button"
-					popoverTarget={panelId}
-					aria-label={strings.penSettings}
-					aria-expanded={open}
-					title={strings.penSettings}
-					className="relative grid size-10 touch-manipulation place-items-center rounded-full text-ink outline-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2"
-				>
-					<PenLine aria-hidden="true" size={20} strokeWidth={1.75} />
+			<ToolButton
+				label={strings.toolNames.pen}
+				icon={PenLine}
+				shortcut={strings.toolKeys.pen}
+				active={tool === 'pen'}
+				panelId={panelId}
+				panelOpen={open}
+				onSelect={() => preferences.setTool('pen')}
+				badge={
 					<span
 						aria-hidden="true"
 						className="absolute right-1.5 bottom-1.5 size-2.5 rounded-full ring-2 ring-paper"
 						style={{ backgroundColor: pen.color, opacity: pen.opacity }}
 					/>
-				</button>
-			</div>
+				}
+			/>
 
-			{/* No display utility here: it would override the hidden state of the popover. */}
 			<div
 				id={panelId}
 				popover="auto"
 				role="dialog"
 				aria-label={strings.penSettings}
 				onToggle={(event) => setOpen(event.newState === 'open')}
-				className={`inset-auto top-1/2 ${hand === 'left' ? 'right-18' : 'left-18'} m-0 max-h-dvh w-60 -translate-y-1/2 overflow-y-auto rounded-2xl bg-paper p-4 text-ink shadow-md ring-1 ring-edge`}
+				className={toolPanelClass(hand)}
 			>
 				<div className="flex flex-col gap-4">
 					<PresetGroup

@@ -19,10 +19,10 @@ Scope, priority and status of every feature, with the details an implementation 
 
 ## Eraser
 
-| Feature                      | Priority | Status  | Notes                                                                                                                            |
-| ---------------------------- | -------- | ------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Eraser sizes                 | Must     | Planned | Defined in screen points, so they feel the same at every zoom level.                                                             |
-| Whole-line and partial modes | Must     | Planned | Whole-line removes every stroke it touches. Partial cuts strokes and keeps the remaining fragments in their exact visible shape. |
+| Feature                      | Priority | Status | Notes                                                                                                                            |
+| ---------------------------- | -------- | ------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| Eraser sizes                 | Must     | Done   | Four diameters in screen points (8, 16, 32, 64; default 16), so they feel the same at every zoom level.                          |
+| Whole-line and partial modes | Must     | Done   | Whole-line removes every stroke it touches. Partial cuts strokes and keeps the remaining fragments in their exact visible shape. |
 
 ## Selection
 
@@ -56,7 +56,7 @@ Scope, priority and status of every feature, with the details an implementation 
 | Undo and redo                | Must     | Done        | One history entry per gesture. ⌘Z / ⇧⌘Z (Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y), two-finger tap to undo, three-finger tap to redo, anywhere in the app. Buttons on the right of the canvas. |
 | Clear canvas                 | Must     | Done        | Undoable. Shows a short "Cleared · Undo" hint. Does nothing on an empty canvas.                                                                                                       |
 | Persist preferences          | Must     | Done        | Pen style and pen-only in `localStorage`, versioned and validated. Corrupt data falls back to the defaults.                                                                           |
-| Desktop shortcuts            | Must     | In progress | Undo/redo, tool keys (for example P, E, S). Undo and redo work; tool keys come with the tools.                                                                                        |
+| Desktop shortcuts            | Must     | In progress | Undo/redo, tool keys (for example P, E, S). Undo, redo, P (pen) and E (eraser) work; S comes with selection.                                                                          |
 | Hold to erase temporarily    | Should   | Planned     | Holding a key switches to the eraser until it is released.                                                                                                                            |
 | Hover preview                | Should   | Planned     | Shows the brush tip or eraser outline under a hovering pen or the mouse.                                                                                                              |
 | Empty state                  | Should   | Planned     | Short hint on an empty canvas.                                                                                                                                                        |

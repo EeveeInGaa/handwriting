@@ -58,6 +58,24 @@ describe('shortcutFor', () => {
 
 		expect(shortcutFor(cyrillic, false)).toBe('undo');
 	});
+
+	it('picks the pen with P and the eraser with E, on every platform', () => {
+		for (const apple of [true, false]) {
+			expect(shortcutFor(keys('p'), apple)).toBe('pen');
+			expect(shortcutFor(keys('E'), apple)).toBe('eraser');
+		}
+	});
+
+	it('leaves P and E with any modifier to the browser', () => {
+		for (const modifier of ['metaKey', 'ctrlKey', 'altKey', 'shiftKey']) {
+			expect(
+				shortcutFor(keys('e', { [modifier]: true }), true),
+			).toBeUndefined();
+			expect(
+				shortcutFor(keys('p', { [modifier]: true }), false),
+			).toBeUndefined();
+		}
+	});
 });
 
 describe('isApplePlatform', () => {

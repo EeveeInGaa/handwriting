@@ -110,4 +110,31 @@ describe('createLiveLayer', () => {
 		expect(ink.pointsDrawn()).toBe(6);
 		expect(ink.calls).toContain('setTransform(4,0,0,4,0,0)');
 	});
+
+	it('draws the eraser outline on the tail layer and clears it after the gesture', () => {
+		const { ink, tail, layer } = setup();
+		const eraser = { center: { x: 30, y: 40 }, radius: 8 };
+
+		layer.draw(undefined);
+		layer.drawEraser(eraser, '#1f1f24');
+
+		expect(tail.calls).toContain(`arc(30,40,8,0,${2 * Math.PI})`);
+		expect(tail.calls.at(-1)).toBe('stroke()');
+		expect(tail.strokeStyle).toBe('#1f1f24');
+		expect(ink.calls).toEqual([]);
+
+		tail.calls.length = 0;
+		layer.draw(undefined);
+		expect(tail.calls).toContain('clearRect(0,0,200,200)');
+	});
+
+	it('leaves the layers alone when no eraser is in use', () => {
+		const { tail, layer } = setup();
+		layer.draw(live(points(3), points(2, 2)));
+		tail.calls.length = 0;
+
+		layer.drawEraser(undefined, '#1f1f24');
+
+		expect(tail.calls).toEqual([]);
+	});
 });

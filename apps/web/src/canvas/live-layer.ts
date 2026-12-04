@@ -1,4 +1,4 @@
-import type { LiveStroke, Point } from '@handwriting/core';
+import type { LiveEraser, LiveStroke, Point } from '@handwriting/core';
 import type { Context2D } from './context';
 import type { LayerView } from './layer-view';
 import { drawPolyline } from './polyline';
@@ -15,9 +15,17 @@ import { drawPolyline } from './polyline';
 export type LiveLayer = {
 	/** Draws the current state; `undefined` clears both layers. */
 	draw(live: LiveStroke | undefined): void;
+	/**
+	 * Draws the outline of the eraser in use on the tail layer, after `draw`.
+	 * `undefined` leaves the layers alone; the next `draw` clears the outline.
+	 */
+	drawEraser(live: LiveEraser | undefined, color: string): void;
 	/** Applies a new buffer size. The next `draw` repaints the whole stroke. */
 	setView(view: LayerView): void;
 };
+
+/** Width of the eraser outline in document units: a thin line at the default zoom. */
+const OUTLINE_WIDTH = 1;
 
 export function createLiveLayer(ink: Context2D, tail: Context2D): LiveLayer {
 	let view: LayerView = { size: 1, pixelsPerUnit: 1 };
@@ -60,6 +68,17 @@ export function createLiveLayer(ink: Context2D, tail: Context2D): LiveLayer {
 			}
 			clear(tail);
 			drawPolyline(tail, live.tail, width, color);
+			tailDirty = true;
+		},
+
+		drawEraser(live, color) {
+			if (live === undefined) return;
+			clear(tail);
+			tail.beginPath();
+			tail.arc(live.center.x, live.center.y, live.radius, 0, 2 * Math.PI);
+			tail.lineWidth = OUTLINE_WIDTH;
+			tail.strokeStyle = color;
+			tail.stroke();
 			tailDirty = true;
 		},
 

@@ -1,4 +1,4 @@
-import type { EditorStore, PenController } from '@handwriting/core';
+import type { EditorStore } from '@handwriting/core';
 
 /**
  * The history and clear actions behind every control that triggers them:
@@ -13,27 +13,27 @@ export type EditorActions = {
 
 export type EditorActionsOptions = {
 	readonly store: EditorStore;
-	readonly pen: PenController;
+	/** Whether a gesture (a stroke or an erasing movement) is in progress. */
+	readonly busy: () => boolean;
 	/** Called after a clear that removed something, so the UI can offer to undo it. */
 	readonly onCleared?: () => void;
 };
 
 /**
- * While a stroke is being drawn, every action does nothing. The stroke is not
- * in the document yet, so undoing would remove the stroke before it instead,
- * and one gesture must stay one history entry.
+ * While a gesture is in progress, every action does nothing. A stroke is not
+ * in the document yet, so undoing would remove the stroke before it instead;
+ * an erasing movement would be cancelled. One gesture must stay one history entry.
  */
 export function createEditorActions(
 	options: EditorActionsOptions,
 ): EditorActions {
-	const { store, pen, onCleared } = options;
-	const drawing = (): boolean => pen.getLive() !== undefined;
+	const { store, busy, onCleared } = options;
 
 	return {
-		undo: () => !drawing() && store.undo(),
-		redo: () => !drawing() && store.redo(),
+		undo: () => !busy() && store.undo(),
+		redo: () => !busy() && store.redo(),
 		clear() {
-			if (drawing() || !store.clear()) return false;
+			if (busy() || !store.clear()) return false;
 			onCleared?.();
 			return true;
 		},

@@ -1,6 +1,9 @@
-import type { EditorActions } from '../editor-actions';
+import type { Tool } from '../preferences';
 
-export type ShortcutAction = 'undo' | 'redo';
+export type ShortcutAction = 'undo' | 'redo' | Tool;
+
+/** Single letters that pick a tool, without any modifier. */
+const TOOL_KEYS: Readonly<Record<string, Tool>> = { p: 'pen', e: 'eraser' };
 
 /** The fields of a `KeyboardEvent` that decide a shortcut. */
 export type KeyInput = {
@@ -32,18 +35,28 @@ function letterOf(input: KeyInput): string | undefined {
 /**
  * ⌘Z / ⇧⌘Z on Apple platforms. Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y elsewhere,
  * where Ctrl+Y is the usual redo key. Only the platform's own modifier counts,
- * and Alt never does.
+ * and Alt never does. P and E without any modifier pick the pen and the eraser.
  */
 export function shortcutFor(
 	input: KeyInput,
 	apple: boolean,
 ): ShortcutAction | undefined {
+	const letter = letterOf(input);
+	if (
+		!input.metaKey &&
+		!input.ctrlKey &&
+		!input.altKey &&
+		!input.shiftKey &&
+		letter !== undefined
+	) {
+		return TOOL_KEYS[letter];
+	}
+
 	const modifier = apple
 		? input.metaKey && !input.ctrlKey
 		: input.ctrlKey && !input.metaKey;
 	if (!modifier || input.altKey) return undefined;
 
-	const letter = letterOf(input);
 	if (letter === 'z') return input.shiftKey ? 'redo' : 'undo';
 	if (letter === 'y' && !apple && !input.shiftKey) return 'redo';
 	return undefined;
@@ -82,12 +95,13 @@ export function isTextEntry(target: KeyTarget | null): boolean {
 }
 
 /**
- * Listens for the undo and redo shortcuts on `target`. A held key repeats the
- * action, as in native apps. Returns a function that stops listening.
+ * Listens for the shortcuts on `target` and passes each one to `run`. A held
+ * key repeats the action, as in native apps. Returns a function that stops
+ * listening.
  */
 export function attachShortcuts(
 	target: Window,
-	actions: EditorActions,
+	run: (action: ShortcutAction) => void,
 	apple: boolean,
 ): () => void {
 	function onKeyDown(event: KeyboardEvent): void {
@@ -98,7 +112,7 @@ export function attachShortcuts(
 		// Handled even while drawing, when the action itself does nothing, so
 		// the browser never runs its own undo.
 		event.preventDefault();
-		actions[action]();
+		run(action);
 	}
 
 	target.addEventListener('keydown', onKeyDown);

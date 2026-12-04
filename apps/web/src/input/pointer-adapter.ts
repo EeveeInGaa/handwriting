@@ -1,16 +1,16 @@
-import type { InkSample, PenController, StrokeStyle } from '@handwriting/core';
+import type { InkSample } from '@handwriting/core';
 import { createArbiter, pointerKindOf } from './arbitration';
 import type { FingerTapDetector } from './finger-taps';
+import type { InkTool } from './ink-tools';
 import type { ScreenToDocument } from './normalize';
 import { screenToDocument, toInkSample } from './normalize';
 
 export type PointerAdapterOptions = {
 	/** The element that shows the canvas and receives the pointer events. */
 	readonly element: HTMLElement;
-	readonly pen: PenController;
-	/** Style for the next stroke, read when a stroke begins. */
-	readonly style: () => StrokeStyle;
-	/** Called after every change to the stroke in progress, so the host can schedule a frame. */
+	/** The tool for the next gesture, read when a gesture begins. */
+	readonly tool: () => InkTool;
+	/** Called after every change to the gesture in progress, so the host can schedule a frame. */
 	readonly onChange: () => void;
 	/**
 	 * The app-wide finger tap detector. It sees every contact before the
@@ -19,7 +19,7 @@ export type PointerAdapterOptions = {
 	readonly taps: FingerTapDetector;
 	/** Whether touch is kept from inking. Read for every new contact. */
 	readonly penOnly: () => boolean;
-	/** Called after every pen stroke has ended. */
+	/** Called after every gesture made with a pen has ended. */
 	readonly onPenStroke: () => void;
 	/**
 	 * Whether new contacts are ignored, for example while a panel is open: the
@@ -29,7 +29,7 @@ export type PointerAdapterOptions = {
 };
 
 /**
- * Turns pointer events on `element` into pen controller calls.
+ * Turns pointer events on `element` into calls of the active ink tool.
  * It is the only code that reads pointer events. Returns a function that
  * detaches it.
  *
@@ -41,8 +41,10 @@ export type PointerAdapterOptions = {
 export function attachPointerAdapter(
 	options: PointerAdapterOptions,
 ): () => void {
-	const { element, pen, style, onChange, taps, onPenStroke, blocked } = options;
+	const { element, tool, onChange, taps, onPenStroke, blocked } = options;
 	const arbiter = createArbiter({ penOnly: options.penOnly });
+	/** The tool of the gesture in progress; a new gesture reads the tool again. */
+	let active: InkTool | undefined;
 	let transform: ScreenToDocument = screenToDocument({
 		left: 0,
 		top: 0,
@@ -76,7 +78,8 @@ export function attachPointerAdapter(
 		// stroke of the first finger is dropped, so the tap leaves no dot behind.
 		if (kind === 'touch' && taps.fingers() > 1) {
 			if (taps.multiFingerTapPossible() && arbiter.abandonTouch()) {
-				pen.cancel();
+				active?.cancel();
+				active = undefined;
 				onChange();
 			}
 			return;
@@ -85,24 +88,26 @@ export function attachPointerAdapter(
 		const decision = arbiter.down(event.pointerId, kind, event.button);
 		if (decision === 'ignore') return;
 		// A touch that was inking when the pen landed was most likely the palm.
-		if (decision === 'replace') pen.cancel();
+		if (decision === 'replace') active?.cancel();
 
 		event.preventDefault();
 		transform = screenToDocument(element.getBoundingClientRect());
-		pen.begin(toInkSample(event, transform), style());
+		active = tool();
+		active.begin(toInkSample(event, transform), transform.unitsPerPixel);
 		onChange();
 	}
 
 	function onMove(event: PointerEvent): void {
 		if (!arbiter.owns(event.pointerId)) return;
-		pen.move(samplesOf(event), predictedOf(event));
+		active?.move(samplesOf(event), predictedOf(event));
 		onChange();
 	}
 
 	function finish(event: PointerEvent, keep: boolean): void {
 		if (!arbiter.release(event.pointerId)) return;
-		if (keep) pen.end();
-		else pen.cancel();
+		if (keep) active?.end();
+		else active?.cancel();
+		active = undefined;
 		onChange();
 		if (event.pointerType === 'pen') onPenStroke();
 	}
@@ -115,7 +120,7 @@ export function attachPointerAdapter(
 
 	function onCancel(event: PointerEvent): void {
 		// The browser cancels touches it reclassifies as a palm, so a cancelled
-		// touch stroke is dropped. A cancelled pen or mouse stroke keeps its ink.
+		// touch gesture is undone. A cancelled pen or mouse gesture is kept.
 		finish(event, event.pointerType !== 'touch');
 	}
 

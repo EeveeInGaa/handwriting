@@ -18,7 +18,9 @@ const palette: Palette = [
 ];
 
 const chosen: Preferences = {
+	tool: 'pen',
 	pen: { color: '#d03119', width: 14, opacity: 0.5, smoothing: 0.7 },
+	eraser: { mode: 'partial', size: 64 },
 	penOnly: 'off',
 	hand: 'left',
 };
@@ -63,12 +65,15 @@ describe('parsePreferences', () => {
 		const text = JSON.stringify({
 			version: 1,
 			pen: { color: '#123456', width: 5, opacity: 0.5, smoothing: '0.4' },
+			eraser: { mode: 'pixel', size: 32 },
 			penOnly: 'on',
 			hand: 'both',
 		});
 
 		expect(parsePreferences(text, palette)).toEqual({
+			tool: 'pen',
 			pen: { color: '#1f1f24', width: 4, opacity: 0.5, smoothing: 0.2 },
+			eraser: { mode: 'whole', size: 32 },
 			penOnly: 'on',
 			hand: 'right',
 		});
@@ -87,6 +92,7 @@ describe('parsePreferences', () => {
 		const text = JSON.stringify({
 			version: 1,
 			pen: chosen.pen,
+			eraser: chosen.eraser,
 			penOnly: 'off',
 		});
 
@@ -96,10 +102,32 @@ describe('parsePreferences', () => {
 		});
 	});
 
+	it('reads records written before the eraser existed with the default eraser', () => {
+		const text = JSON.stringify({
+			version: 1,
+			pen: chosen.pen,
+			penOnly: 'off',
+			hand: 'left',
+		});
+
+		expect(parsePreferences(text, palette)).toEqual({
+			...chosen,
+			eraser: { mode: 'whole', size: 16 },
+		});
+	});
+
+	it('never stores the active tool and always starts with the pen', () => {
+		const text = serializePreferences({ ...chosen, tool: 'eraser' });
+
+		expect(JSON.parse(text)).not.toHaveProperty('tool');
+		expect(parsePreferences(text, palette).tool).toBe('pen');
+	});
+
 	it('drops unknown fields', () => {
 		const text = JSON.stringify({
 			version: 1,
 			pen: { ...chosen.pen, extra: true },
+			eraser: { ...chosen.eraser, extra: true },
 			penOnly: 'off',
 			hand: 'left',
 			theme: 'dark',
@@ -110,9 +138,11 @@ describe('parsePreferences', () => {
 });
 
 describe('defaultPreferences', () => {
-	it('starts with the default pen, pen-only on automatically and the right hand', () => {
+	it('starts with the pen, the default eraser, pen-only on automatically and the right hand', () => {
 		expect(defaultPreferences(palette)).toEqual({
+			tool: 'pen',
 			pen: { color: '#1f1f24', width: 4, opacity: 1, smoothing: 0.2 },
+			eraser: { mode: 'whole', size: 16 },
 			penOnly: 'auto',
 			hand: 'right',
 		});
@@ -124,9 +154,10 @@ describe('loadPreferences and savePreferences', () => {
 		const storage = memoryStorage();
 
 		expect(savePreferences(storage, chosen)).toBe(true);
+		const { tool: _notStored, ...stored } = chosen;
 		expect(JSON.parse(storage.items.get(PREFERENCES_KEY) ?? '')).toEqual({
 			version: 1,
-			...chosen,
+			...stored,
 		});
 		expect(loadPreferences(storage, palette)).toEqual(chosen);
 	});

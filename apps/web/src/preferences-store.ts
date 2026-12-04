@@ -1,5 +1,6 @@
 import type { StrokeStyle } from '@handwriting/core';
-import type { Hand, PenOnlyMode, Preferences } from './preferences';
+import type { EraserPreferences } from './eraser-presets';
+import type { Hand, PenOnlyMode, Preferences, Tool } from './preferences';
 import type { Timers } from './timers';
 
 /**
@@ -12,6 +13,10 @@ export type PreferencesStore = {
 	subscribe(listener: () => void): () => void;
 	/** Changes the style of the next stroke. The stroke in progress keeps its style. */
 	setPen(change: Partial<StrokeStyle>): void;
+	/** Changes the eraser for the next gesture. */
+	setEraser(change: Partial<EraserPreferences>): void;
+	/** Switches the tool for the next gesture. A gesture in progress keeps its tool. */
+	setTool(tool: Tool): void;
 	setPenOnly(mode: PenOnlyMode): void;
 	setHand(hand: Hand): void;
 	/** Called after a pen stroke: the first one turns `auto` pen-only into `on`. */
@@ -82,6 +87,21 @@ export function createPreferencesStore(
 				return;
 			}
 			update({ ...snapshot, pen });
+		},
+
+		setEraser(change) {
+			const eraser = { ...snapshot.eraser, ...change };
+			if (
+				eraser.mode === snapshot.eraser.mode &&
+				eraser.size === snapshot.eraser.size
+			) {
+				return;
+			}
+			update({ ...snapshot, eraser });
+		},
+
+		setTool(tool) {
+			if (tool !== snapshot.tool) update({ ...snapshot, tool });
 		},
 
 		setPenOnly(mode) {

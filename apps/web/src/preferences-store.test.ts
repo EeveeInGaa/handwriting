@@ -4,7 +4,9 @@ import { createPreferencesStore } from './preferences-store';
 import type { Timers } from './timers';
 
 const initial: Preferences = {
+	tool: 'pen',
 	pen: { color: '#1f1f24', width: 4, opacity: 1, smoothing: 0.2 },
+	eraser: { mode: 'whole', size: 16 },
 	penOnly: 'auto',
 	hand: 'right',
 };
@@ -120,6 +122,29 @@ describe('createPreferencesStore', () => {
 
 		expect(store.getSnapshot().hand).toBe('left');
 		expect(saved).toHaveLength(1);
+	});
+
+	it('changes the eraser for the next gesture and saves it', () => {
+		const { store, saved } = setup();
+
+		store.setEraser({ mode: 'partial' });
+		store.setEraser({ size: 64 });
+		store.setEraser({ size: 64 });
+
+		expect(store.getSnapshot().eraser).toEqual({ mode: 'partial', size: 64 });
+		expect(saved).toHaveLength(2);
+	});
+
+	it('switches the tool and notifies only on a real change', () => {
+		const { store } = setup();
+		let notified = 0;
+		store.subscribe(() => notified++);
+
+		store.setTool('eraser');
+		store.setTool('eraser');
+
+		expect(store.getSnapshot().tool).toBe('eraser');
+		expect(notified).toBe(1);
 	});
 
 	it('stops notifying after unsubscribe', () => {
