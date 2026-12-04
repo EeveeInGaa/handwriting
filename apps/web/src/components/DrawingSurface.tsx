@@ -9,8 +9,10 @@ import { layerView } from '../canvas/layer-view';
 import { createLiveLayer } from '../canvas/live-layer';
 import type { ScratchLayer, StaticLayerColors } from '../canvas/static-layer';
 import { drawStaticLayer } from '../canvas/static-layer';
+import { hoverTip } from '../hover-tip';
 import type { FingerTapDetector } from '../input/finger-taps';
 import { eraserTool, penTool } from '../input/ink-tools';
+import type { PointerHover } from '../input/pointer-adapter';
 import { attachPointerAdapter } from '../input/pointer-adapter';
 import type { PreferencesStore } from '../preferences-store';
 import { strings } from '../strings';
@@ -77,6 +79,7 @@ function mountSurface(
 		context2d(tailCanvas),
 	);
 	let view: LayerView = layerView(0, 1);
+	let hover: PointerHover | undefined;
 	let drawnDocument = store.getSnapshot().document;
 
 	function drawStatic(): void {
@@ -84,13 +87,25 @@ function mountSurface(
 		drawStaticLayer(staticContext, scratch, view, drawnDocument, colors);
 	}
 
+	/** The tip of a hovering pen or mouse, while no gesture is in progress. */
+	function currentTip() {
+		if (hover === undefined) return undefined;
+		const { tool, pen: style, eraser: settings } = preferences.getSnapshot();
+		return hoverTip(tool, style, settings, hover.point, hover.unitsPerPixel);
+	}
+
 	function drawLive(): void {
 		const stroke = pen.getLive();
 		const outline = eraser.getLive();
+		const tip =
+			stroke === undefined && outline === undefined ? currentTip() : undefined;
 		if (stroke !== undefined) live.style.opacity = String(stroke.style.opacity);
-		if (outline !== undefined) live.style.opacity = '1';
+		else if (outline !== undefined || tip !== undefined) {
+			live.style.opacity = '1';
+		}
 		liveLayer.draw(stroke);
 		liveLayer.drawEraser(outline, outlineColor);
+		liveLayer.drawHover(tip, outlineColor);
 	}
 
 	let frame = 0;
@@ -140,6 +155,8 @@ function mountSurface(
 		if (store.getSnapshot().document !== drawnDocument) drawStatic();
 		drawLive();
 	});
+	// Picking another tool or setting while hovering (P, E) updates the tip.
+	const unsubscribePreferences = preferences.subscribe(scheduleFrame);
 	// The observer also reports the first size, which draws the first frame.
 	const observer = new ResizeObserver(resize);
 	observer.observe(surface);
@@ -154,6 +171,11 @@ function mountSurface(
 		// The contact that dismisses an open panel (light dismiss) must not draw.
 		blocked: () =>
 			surface.ownerDocument.querySelector(':popover-open') !== null,
+		onHover: (next) => {
+			if (next === undefined && hover === undefined) return;
+			hover = next;
+			scheduleFrame();
+		},
 	});
 
 	return () => {
@@ -161,6 +183,7 @@ function mountSurface(
 		pen.cancel();
 		eraser.cancel();
 		unsubscribe();
+		unsubscribePreferences();
 		observer.disconnect();
 		ratioQuery?.removeEventListener('change', onRatioChange);
 		cancelAnimationFrame(frame);
@@ -170,7 +193,8 @@ function mountSurface(
 /**
  * The square sheet of paper that can be drawn on. Three stacked canvases: the
  * static layer (paper and committed strokes) and the two canvases of the live
- * layer.
+ * layer. The system cursor is hidden over it: the live layer draws the tip of
+ * the active tool in its place.
  */
 export function DrawingSurface({
 	store,
@@ -209,7 +233,7 @@ export function DrawingSurface({
 			ref={surfaceRef}
 			role="img"
 			aria-label={strings.canvasLabel}
-			className="canvas-square ink-surface relative bg-paper shadow-md ring-1 ring-edge"
+			className="canvas-square ink-surface relative cursor-none bg-paper shadow-md ring-1 ring-edge"
 		>
 			<canvas
 				ref={staticRef}

@@ -137,4 +137,52 @@ describe('createLiveLayer', () => {
 
 		expect(tail.calls).toEqual([]);
 	});
+
+	it('draws a hovering pen tip with its opacity and an outline around it', () => {
+		const { tail, layer } = setup();
+		const alphas: number[] = [];
+		const fill = tail.fill;
+		tail.fill = () => {
+			alphas.push(tail.globalAlpha);
+			fill();
+		};
+
+		layer.draw(undefined);
+		layer.drawHover(
+			{
+				center: { x: 30, y: 40 },
+				outline: 6,
+				ink: { radius: 4, color: '#d03119', opacity: 0.25 },
+			},
+			'#1f1f24',
+		);
+
+		expect(tail.calls).toContain(`arc(30,40,4,0,${2 * Math.PI})`);
+		expect(tail.calls).toContain(`arc(30,40,6,0,${2 * Math.PI})`);
+		expect(alphas).toEqual([0.25]);
+		expect(tail.globalAlpha).toBe(1);
+		expect(tail.fillStyle).toBe('#d03119');
+		expect(tail.strokeStyle).toBe('#1f1f24');
+
+		tail.calls.length = 0;
+		layer.draw(undefined);
+		expect(tail.calls).toContain('clearRect(0,0,200,200)');
+	});
+
+	it('draws a hovering eraser as its outline only', () => {
+		const { tail, layer } = setup();
+
+		layer.drawHover({ center: { x: 30, y: 40 }, outline: 8 }, '#1f1f24');
+
+		expect(tail.calls).toContain(`arc(30,40,8,0,${2 * Math.PI})`);
+		expect(tail.calls).not.toContain('fill()');
+	});
+
+	it('leaves the layers alone when nothing hovers', () => {
+		const { tail, layer } = setup();
+
+		layer.drawHover(undefined, '#1f1f24');
+
+		expect(tail.calls).toEqual([]);
+	});
 });

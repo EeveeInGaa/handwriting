@@ -1,4 +1,5 @@
-import type { InkSample } from '@handwriting/core';
+import type { InkSample, Point } from '@handwriting/core';
+import { CANVAS_SIZE } from '@handwriting/core';
 import { createArbiter, pointerKindOf } from './arbitration';
 import type { FingerTapDetector } from './finger-taps';
 import type { InkTool } from './ink-tools';
@@ -26,6 +27,17 @@ export type PointerAdapterOptions = {
 	 * contact that dismisses the panel then draws nothing.
 	 */
 	readonly blocked: () => boolean;
+	/**
+	 * Called when a pen or mouse hovers over the element without touching it,
+	 * and with `undefined` when it stops hovering there. Touch never hovers.
+	 */
+	readonly onHover: (hover: PointerHover | undefined) => void;
+};
+
+/** Where a pen or mouse hovers, and the zoom to size its tip with. */
+export type PointerHover = {
+	readonly point: Point;
+	readonly unitsPerPixel: number;
 };
 
 /**
@@ -33,7 +45,9 @@ export type PointerAdapterOptions = {
  * It is the only code that reads pointer events. Returns a function that
  * detaches it.
  *
- * The canvas rectangle is read once when a stroke begins, not per event.
+ * The canvas rectangle is read once when a stroke begins, not per inking
+ * event. Hovering reads it per event: nothing changes the layout while the
+ * pointer hovers, so the read finds it clean and stays cheap.
  * Coalesced events deliver every sample the device reported since the last
  * event; predicted events only extend the live line. Both are optional
  * features, so the adapter falls back to the event itself.
@@ -41,7 +55,8 @@ export type PointerAdapterOptions = {
 export function attachPointerAdapter(
 	options: PointerAdapterOptions,
 ): () => void {
-	const { element, tool, onChange, taps, onPenStroke, blocked } = options;
+	const { element, tool, onChange, taps, onPenStroke, blocked, onHover } =
+		options;
 	const arbiter = createArbiter({ penOnly: options.penOnly });
 	/** The tool of the gesture in progress; a new gesture reads the tool again. */
 	let active: InkTool | undefined;
@@ -67,7 +82,21 @@ export function attachPointerAdapter(
 			.map((each) => toInkSample(each, transform));
 	}
 
+	/** Shows the hover tip at the event, or hides it when the event is outside. */
+	function hover(event: PointerEvent): void {
+		const rect = screenToDocument(element.getBoundingClientRect());
+		const { x, y } = toInkSample(event, rect);
+		const inside = x >= 0 && y >= 0 && x <= CANVAS_SIZE && y <= CANVAS_SIZE;
+		onHover(
+			inside
+				? { point: { x, y }, unitsPerPixel: rect.unitsPerPixel }
+				: undefined,
+		);
+	}
+
 	function onDown(event: PointerEvent): void {
+		// The gesture shows itself: the ink or the eraser outline.
+		onHover(undefined);
 		if (blocked()) return;
 		const kind = pointerKindOf(event.pointerType);
 		// Every contact is captured, so its moves and lift keep coming here
@@ -98,7 +127,12 @@ export function attachPointerAdapter(
 	}
 
 	function onMove(event: PointerEvent): void {
-		if (!arbiter.owns(event.pointerId)) return;
+		if (!arbiter.owns(event.pointerId)) {
+			if (event.pointerType !== 'touch' && event.buttons === 0 && !active) {
+				hover(event);
+			}
+			return;
+		}
 		active?.move(samplesOf(event), predictedOf(event));
 		onChange();
 	}
@@ -116,6 +150,8 @@ export function attachPointerAdapter(
 	// ends here undoes only after the stroke has ended.
 	function onUp(event: PointerEvent): void {
 		finish(event, true);
+		// A pen or mouse that stays still after the lift still shows where it is.
+		if (event.pointerType !== 'touch') hover(event);
 	}
 
 	function onCancel(event: PointerEvent): void {
@@ -126,6 +162,10 @@ export function attachPointerAdapter(
 
 	// Capture also ends after every regular lift; then both calls do nothing.
 	// Without a lift (the window lost focus), the ink is kept but no tap counts.
+	function onLeave(): void {
+		onHover(undefined);
+	}
+
 	function onLostCapture(event: PointerEvent): void {
 		taps.cancel(event.pointerId);
 		finish(event, true);
@@ -136,6 +176,7 @@ export function attachPointerAdapter(
 	element.addEventListener('pointerup', onUp);
 	element.addEventListener('pointercancel', onCancel);
 	element.addEventListener('lostpointercapture', onLostCapture);
+	element.addEventListener('pointerleave', onLeave);
 
 	return () => {
 		element.removeEventListener('pointerdown', onDown);
@@ -143,5 +184,6 @@ export function attachPointerAdapter(
 		element.removeEventListener('pointerup', onUp);
 		element.removeEventListener('pointercancel', onCancel);
 		element.removeEventListener('lostpointercapture', onLostCapture);
+		element.removeEventListener('pointerleave', onLeave);
 	};
 }

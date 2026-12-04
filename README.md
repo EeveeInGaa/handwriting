@@ -59,7 +59,7 @@ Details, priorities and status: [docs/features.md](docs/features.md).
 - [ ] Desktop shortcuts and tool keys
 - [ ] Hold a key to erase temporarily
 - [x] Left-handed mode
-- [ ] Hover preview of brush tip and eraser
+- [x] Hover preview of brush tip and eraser
 - [ ] Empty state hint
 - [ ] Info panel and performance HUD
 - [ ] Document autosave
