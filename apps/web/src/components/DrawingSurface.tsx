@@ -57,12 +57,12 @@ type SurfaceElements = {
 /** Space between the selected ink and the frame around it, in screen points. */
 const SELECTION_FRAME_GAP = 6;
 
-function grow(bounds: Bounds, amount: number, offset: Point): Bounds {
+function grow(bounds: Bounds, amount: number): Bounds {
 	return {
-		minX: bounds.minX - amount + offset.x,
-		minY: bounds.minY - amount + offset.y,
-		maxX: bounds.maxX + amount + offset.x,
-		maxY: bounds.maxY + amount + offset.y,
+		minX: bounds.minX - amount,
+		minY: bounds.minY - amount,
+		maxX: bounds.maxX + amount,
+		maxY: bounds.maxY + amount,
 	};
 }
 
@@ -112,6 +112,12 @@ function mountSurface(
 	let view: LayerView = layerView(0, 1);
 	/** Document units per CSS pixel, for sizes given in screen points. */
 	let unitsPerPixel = 1;
+	let pixelRatio = 1;
+	/**
+	 * Whether the live layer holds the selection for a move. It is drawn once
+	 * when the move starts; every frame after that only shifts the layer.
+	 */
+	let moveDrawn = false;
 	let hover: PointerHover | undefined;
 	let drawnDocument = store.getSnapshot().document;
 	/** Whether the static layer leaves out the selection, because it is being moved. */
@@ -143,7 +149,10 @@ function mountSurface(
 		);
 	}
 
-	/** The dashed outline of a selection gesture, or the frame around the selection. */
+	/**
+	 * The dashed outline of a selection gesture, or the frame around the
+	 * selection where it is. During a move, the layer that holds it is shifted.
+	 */
 	function selectionOverlay(): SelectionOverlay | undefined {
 		if (preferences.getSnapshot().tool !== 'select') return undefined;
 		const live = selection.getLive();
@@ -156,17 +165,18 @@ function mountSurface(
 			selection.getSnapshot().ids,
 		);
 		if (bounds === undefined) return undefined;
-		const offset = live?.kind === 'move' ? live.offset : { x: 0, y: 0 };
 		return {
 			kind: 'box',
-			bounds: grow(bounds, SELECTION_FRAME_GAP * unitsPerPixel, offset),
+			bounds: grow(bounds, SELECTION_FRAME_GAP * unitsPerPixel),
 		};
 	}
 
 	/** The selection tool shows the system cursor; over the selection, one that says it can move. */
 	function updateCursor(): void {
 		let cursor = '';
-		if (preferences.getSnapshot().tool === 'select') {
+		if (moving()) {
+			cursor = 'move';
+		} else if (preferences.getSnapshot().tool === 'select') {
 			const bounds = selectionBounds(
 				store.getSnapshot().document,
 				selection.getSnapshot().ids,
@@ -179,7 +189,7 @@ function mountSurface(
 				point.x <= bounds.maxX &&
 				point.y >= bounds.minY &&
 				point.y <= bounds.maxY;
-			cursor = over || moving() ? 'move' : 'default';
+			cursor = over ? 'move' : 'default';
 		}
 		surface.style.cursor = cursor;
 	}
@@ -191,7 +201,40 @@ function mountSurface(
 		return hoverTip(tool, style, settings, hover.point, hover.unitsPerPixel);
 	}
 
+	/**
+	 * A frame of a move. The first one draws the selection and its frame on
+	 * the live layer, where they are; every frame shifts the layer with a CSS
+	 * transform, which the compositor applies without redrawing anything, so
+	 * the cost of a frame does not grow with the selection. The shift is
+	 * rounded to device pixels, so the ink stays sharp while it moves.
+	 */
+	function drawMove(offset: Point): void {
+		if (!moveDrawn) {
+			const { ids } = selection.getSnapshot();
+			const strokes = store
+				.getSnapshot()
+				.document.elements.filter((element) => ids.has(element.id));
+			live.style.opacity = '1';
+			liveLayer.draw(undefined);
+			liveLayer.drawMoving(strokes, scratch);
+			liveLayer.drawSelection(selectionOverlay(), selectionColor);
+			moveDrawn = true;
+		}
+		const toCss = (units: number) =>
+			Math.round(units * view.pixelsPerUnit) / pixelRatio;
+		live.style.transform = `translate(${toCss(offset.x)}px, ${toCss(offset.y)}px)`;
+	}
+
 	function drawLive(): void {
+		const gesture = selection.getLive();
+		if (gesture?.kind === 'move') {
+			drawMove(gesture.offset);
+			return;
+		}
+		if (moveDrawn) {
+			moveDrawn = false;
+			live.style.transform = '';
+		}
 		const stroke = pen.getLive();
 		const outline = tools.eraser.outline();
 		const tip =
@@ -200,19 +243,9 @@ function mountSurface(
 		else if (outline !== undefined || tip !== undefined) {
 			live.style.opacity = '1';
 		}
-		const gesture = selection.getLive();
 		const overlay = selectionOverlay();
-		if (gesture?.kind === 'move' || overlay !== undefined) {
-			live.style.opacity = '1';
-		}
+		if (overlay !== undefined) live.style.opacity = '1';
 		liveLayer.draw(stroke);
-		if (gesture?.kind === 'move') {
-			const { ids } = selection.getSnapshot();
-			const strokes = store
-				.getSnapshot()
-				.document.elements.filter((element) => ids.has(element.id));
-			liveLayer.drawMoving(strokes, gesture.offset, scratch);
-		}
 		liveLayer.drawEraser(outline, outlineColor);
 		liveLayer.drawHover(tip, outlineColor);
 		liveLayer.drawSelection(overlay, selectionColor);
@@ -232,8 +265,11 @@ function mountSurface(
 
 	function resize(): void {
 		const width = surface.getBoundingClientRect().width;
-		view = layerView(width, window.devicePixelRatio);
+		pixelRatio = window.devicePixelRatio;
+		view = layerView(width, pixelRatio);
 		unitsPerPixel = width > 0 ? CANVAS_SIZE / width : 1;
+		// New buffers are empty; a move in progress draws its selection again.
+		moveDrawn = false;
 		for (const canvas of [staticCanvas, scratchCanvas, inkCanvas, tailCanvas]) {
 			canvas.width = view.size;
 			canvas.height = view.size;
@@ -321,7 +357,8 @@ function mountSurface(
  * The square sheet of paper that can be drawn on. Three stacked canvases: the
  * static layer (paper and committed strokes) and the two canvases of the live
  * layer. The system cursor is hidden over it: the live layer draws the tip of
- * the active tool in its place.
+ * the active tool in its place. It clips its content, so the live layer,
+ * shifted while a selection moves, never shows beyond the paper.
  */
 export function DrawingSurface({
 	store,
@@ -362,7 +399,7 @@ export function DrawingSurface({
 			ref={surfaceRef}
 			role="img"
 			aria-label={strings.canvasLabel}
-			className="canvas-square ink-surface relative cursor-none bg-paper shadow-md ring-1 ring-edge"
+			className="canvas-square ink-surface relative cursor-none overflow-hidden bg-paper shadow-md ring-1 ring-edge"
 		>
 			<canvas
 				ref={staticRef}

@@ -58,15 +58,13 @@ export type LiveLayer = {
 	 */
 	drawHover(tip: HoverTip | undefined, outlineColor: string): void;
 	/**
-	 * Draws strokes that are being moved, shifted by the offset, on the ink
-	 * layer. The host keeps them off the static layer meanwhile, so they do not
-	 * show twice. The next `draw` clears them.
+	 * Draws strokes that are about to be moved on the ink layer, where they
+	 * are. The host draws them once when a move starts and then shifts the
+	 * layers with a CSS transform, so a frame of the move redraws nothing. It
+	 * keeps them off the static layer meanwhile, so they do not show twice.
+	 * The next `draw` clears them.
 	 */
-	drawMoving(
-		strokes: readonly Stroke[],
-		offset: Point,
-		scratch: ScratchLayer,
-	): void;
+	drawMoving(strokes: readonly Stroke[], scratch: ScratchLayer): void;
 	/**
 	 * Draws a selection outline on the tail layer, after `draw`. `undefined`
 	 * leaves the layers alone; the next `draw` clears the outline.
@@ -162,14 +160,11 @@ export function createLiveLayer(ink: Context2D, tail: Context2D): LiveLayer {
 			tailDirty = true;
 		},
 
-		drawMoving(strokes, offset, scratch) {
+		drawMoving(strokes, scratch) {
 			clear(ink);
 			frozen = undefined;
 			drawnCount = 0;
-			drawStrokes(ink, scratch, view, strokes, offset);
-			// Back to plain document units for the next frame.
-			const scale = view.pixelsPerUnit;
-			ink.setTransform(scale, 0, 0, scale, 0, 0);
+			drawStrokes(ink, scratch, view, strokes);
 			movingDrawn = true;
 		},
 

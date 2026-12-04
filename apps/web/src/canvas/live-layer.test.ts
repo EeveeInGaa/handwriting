@@ -186,7 +186,7 @@ describe('createLiveLayer', () => {
 		expect(tail.calls).toEqual([]);
 	});
 
-	it('draws moving strokes at their offset and clears them on the next frame', () => {
+	it('draws strokes about to be moved and clears them on the next frame', () => {
 		const { ink, layer } = setup();
 		const scratch = createRecordingContext();
 		const stroke: Stroke = {
@@ -199,12 +199,10 @@ describe('createLiveLayer', () => {
 			style: { ...style, opacity: 1 },
 		};
 
-		layer.drawMoving(
-			[stroke],
-			{ x: 5, y: 7 },
-			{ context: scratch, image: {} as CanvasImageSource },
-		);
-		expect(ink.calls).toContain('setTransform(2,0,0,2,10,14)');
+		layer.drawMoving([stroke], {
+			context: scratch,
+			image: {} as CanvasImageSource,
+		});
 		expect(ink.pointsDrawn()).toBeGreaterThan(1);
 
 		ink.calls.length = 0;
