@@ -104,6 +104,31 @@ export function addElementsCommand(
 	};
 }
 
+/**
+ * Replaces elements by others in their place, keyed by the id of the element
+ * they replace. An empty list removes the element. Replacements keep the
+ * stacking order: they sit where the original sat, in the given order.
+ */
+export function replaceElementsCommand(
+	document: InkDocument,
+	replacements: ReadonlyMap<string, readonly DocumentElement[]>,
+): Command {
+	const removed: PositionedElement[] = [];
+	const added: PositionedElement[] = [];
+	let position = 0;
+	document.elements.forEach((element, index) => {
+		const replacement = replacements.get(element.id);
+		if (replacement === undefined) {
+			position++;
+			return;
+		}
+		removed.push({ index, element });
+		for (const next of replacement)
+			added.push({ index: position++, element: next });
+	});
+	return { type: 'change-elements', removed, added };
+}
+
 /** Removes every element. On an empty document the command is empty. */
 export function clearCommand(document: InkDocument): Command {
 	return {

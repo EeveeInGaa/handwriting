@@ -9,6 +9,7 @@ import { clipSamples } from '../geometry/clip';
 import type { Point } from '../geometry/types';
 import { LIMITS } from '../limits';
 import type { InkSample, StrokeStyle } from '../model';
+import { splitLongRun, startAtZero } from '../sample-runs';
 
 /** What the live layer draws for the stroke in progress. */
 export type LiveStroke = {
@@ -68,29 +69,6 @@ function isUsable(sample: InkSample): boolean {
 		Number.isFinite(sample.y) &&
 		Number.isFinite(sample.time)
 	);
-}
-
-/** Moves the times of a run so that it starts at zero, as a stroke must. */
-function startAtZero(run: readonly InkSample[]): readonly InkSample[] {
-	const offset = run[0]?.time ?? 0;
-	if (offset === 0) return run;
-	return run.map((sample) => ({ ...sample, time: sample.time - offset }));
-}
-
-/**
- * Splits a run that is longer than a stroke may be. Neighbouring parts share
- * their boundary sample, so the line stays connected.
- */
-function splitLongRun(
-	run: readonly InkSample[],
-	maxSamples: number,
-): (readonly InkSample[])[] {
-	if (run.length <= maxSamples) return [run];
-	const parts: (readonly InkSample[])[] = [];
-	for (let start = 0; ; start += maxSamples - 1) {
-		parts.push(run.slice(start, start + maxSamples));
-		if (start + maxSamples >= run.length) return parts;
-	}
 }
 
 export function createPenController(

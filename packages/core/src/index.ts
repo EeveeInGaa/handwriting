@@ -1,6 +1,10 @@
 export { getCenterline } from './centerline';
 export type { Command, PositionedElement } from './commands';
-export { addElementsCommand, clearCommand } from './commands';
+export {
+	addElementsCommand,
+	clearCommand,
+	replaceElementsCommand,
+} from './commands';
 export { createDocument, createStroke } from './create';
 export type {
 	EditorSnapshot,
@@ -9,6 +13,7 @@ export type {
 } from './editor-store';
 export { createEditorStore } from './editor-store';
 export type { Clock, IdGenerator } from './environment';
+export type { EraserMode } from './erase';
 export { CANVAS_BOUNDS } from './geometry/bounds';
 export type { Bounds, Point } from './geometry/types';
 export { HISTORY_LIMIT } from './history';
@@ -25,6 +30,13 @@ export { CANVAS_SIZE, SCHEMA_VERSION } from './model';
 export type { SerializeResult } from './serialization';
 export { parseDocument, serializeDocument } from './serialization';
 export { getStrokeBounds } from './stroke-bounds';
+export type {
+	EraserController,
+	EraserControllerOptions,
+	EraserSettings,
+	LiveEraser,
+} from './tools/eraser-controller';
+export { createEraserController } from './tools/eraser-controller';
 export type {
 	LiveStroke,
 	PenController,

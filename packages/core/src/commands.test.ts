@@ -5,6 +5,7 @@ import {
 	applyCommand,
 	clearCommand,
 	isEmptyCommand,
+	replaceElementsCommand,
 	revertCommand,
 } from './commands';
 import { documentWith, stroke } from './fixtures';
@@ -136,5 +137,66 @@ describe('applyCommand and revertCommand', () => {
 		expect(next.updatedAt).toBe(document.updatedAt);
 		expect(document.elements).toBe(before);
 		expect(ids(document)).toEqual(['a']);
+	});
+});
+
+describe('replaceElementsCommand', () => {
+	it('puts replacements where the original was, in their order', () => {
+		const document = documentWith(stroke('a'), stroke('b'), stroke('c'));
+		const parts = [stroke('b1'), stroke('b2')];
+
+		const next = applyCommand(
+			document,
+			replaceElementsCommand(document, new Map([['b', parts]])),
+		);
+
+		expect(ids(next)).toEqual(['a', 'b1', 'b2', 'c']);
+		expect(next.elements[1]).toBe(parts[0]);
+	});
+
+	it('removes elements whose replacement is empty', () => {
+		const document = documentWith(stroke('a'), stroke('b'), stroke('c'));
+
+		const next = applyCommand(
+			document,
+			replaceElementsCommand(
+				document,
+				new Map([
+					['a', []],
+					['c', []],
+				]),
+			),
+		);
+
+		expect(ids(next)).toEqual(['b']);
+	});
+
+	it('handles several replacements at once', () => {
+		const document = documentWith(stroke('a'), stroke('b'), stroke('c'));
+		const command = replaceElementsCommand(
+			document,
+			new Map([
+				['a', [stroke('a1'), stroke('a2')]],
+				['b', []],
+				['c', [stroke('c1')]],
+			]),
+		);
+
+		const next = applyCommand(document, command);
+		const back = revertCommand(next, command);
+
+		expect(ids(next)).toEqual(['a1', 'a2', 'c1']);
+		expect(ids(back)).toEqual(['a', 'b', 'c']);
+		back.elements.forEach((element, index) => {
+			expect(element).toBe(document.elements[index]);
+		});
+	});
+
+	it('is empty when nothing is replaced', () => {
+		const document = documentWith(stroke('a'));
+
+		expect(isEmptyCommand(replaceElementsCommand(document, new Map()))).toBe(
+			true,
+		);
 	});
 });
