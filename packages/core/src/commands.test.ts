@@ -4,6 +4,7 @@ import {
 	addElementsCommand,
 	applyCommand,
 	clearCommand,
+	diffCommand,
 	isEmptyCommand,
 	replaceElementsCommand,
 	revertCommand,
@@ -198,5 +199,50 @@ describe('replaceElementsCommand', () => {
 		expect(isEmptyCommand(replaceElementsCommand(document, new Map()))).toBe(
 			true,
 		);
+	});
+});
+
+describe('diffCommand', () => {
+	it('turns several steps into their net change, which applies and reverts exactly', () => {
+		const before = documentWith(stroke('a'), stroke('b'), stroke('c'));
+		const cut = applyCommand(
+			before,
+			replaceElementsCommand(
+				before,
+				new Map([['b', [stroke('b1'), stroke('b2')]]]),
+			),
+		);
+		// A later step cuts one of the new pieces again.
+		const after = applyCommand(
+			cut,
+			replaceElementsCommand(cut, new Map([['b1', [stroke('b3')]]])),
+		);
+
+		const change = diffCommand(before, after);
+
+		expect(change.removed.map((entry) => entry.element.id)).toEqual(['b']);
+		expect(change.added.map((entry) => entry.element.id)).toEqual(['b3', 'b2']);
+		const applied = applyCommand(before, change);
+		applied.elements.forEach((element, index) => {
+			expect(element).toBe(after.elements[index]);
+		});
+		const reverted = revertCommand(applied, change);
+		reverted.elements.forEach((element, index) => {
+			expect(element).toBe(before.elements[index]);
+		});
+	});
+
+	it('is empty when the elements end where they started', () => {
+		const before = documentWith(stroke('a'));
+		const added = applyCommand(
+			before,
+			addElementsCommand(before, [stroke('b')]),
+		);
+		const after = applyCommand(
+			added,
+			replaceElementsCommand(added, new Map([['b', []]])),
+		);
+
+		expect(isEmptyCommand(diffCommand(before, after))).toBe(true);
 	});
 });

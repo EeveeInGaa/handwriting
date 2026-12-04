@@ -8,7 +8,7 @@ import type { InkDocument } from './model';
  */
 export const HISTORY_LIMIT = 100;
 
-/** Everything one gesture changed, as the commands it applied in order. */
+/** Everything one edit changed, as commands applied in order. A gesture records one command: its net change. */
 export type HistoryEntry = readonly Command[];
 
 /**

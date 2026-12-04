@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { addElementsCommand, clearCommand } from './commands';
+import {
+	addElementsCommand,
+	clearCommand,
+	replaceElementsCommand,
+} from './commands';
 import { createEditorStore } from './editor-store';
 import { documentWith, manualClock, stroke } from './fixtures';
 import type { DocumentElement, InkDocument } from './model';
@@ -237,6 +241,36 @@ describe('gestures', () => {
 		store.undo();
 		expect(store.getSnapshot().document.elements).toEqual([]);
 		expect(store.getSnapshot().canUndo).toBe(false);
+	});
+
+	it('record only the net change, so steps undone within the gesture leave no entry', () => {
+		const { store } = setup(documentWith(stroke('a')));
+
+		store.beginGesture();
+		const doc = () => store.getSnapshot().document;
+		store.preview(addElementsCommand(doc(), [stroke('b')]));
+		store.preview(replaceElementsCommand(doc(), new Map([['b', []]])));
+
+		expect(store.commitGesture()).toBe(false);
+		expect(store.getSnapshot().canUndo).toBe(false);
+	});
+
+	it('redo the net change of a gesture with the same objects', () => {
+		const { store, ids } = setup(documentWith(stroke('a'), stroke('b')));
+		const pieces = [stroke('b1'), stroke('b2')];
+		const last = stroke('b3');
+
+		store.beginGesture();
+		const doc = () => store.getSnapshot().document;
+		store.preview(replaceElementsCommand(doc(), new Map([['b', pieces]])));
+		store.preview(replaceElementsCommand(doc(), new Map([['b2', [last]]])));
+		store.commitGesture();
+
+		store.undo();
+		expect(ids()).toEqual(['a', 'b']);
+		store.redo();
+		expect(ids()).toEqual(['a', 'b1', 'b3']);
+		expect(store.getSnapshot().document.elements[2]).toBe(last);
 	});
 
 	it('add no entry when a gesture changed nothing', () => {

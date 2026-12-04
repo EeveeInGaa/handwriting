@@ -1,9 +1,19 @@
 import { interpolateSample } from './geometry/clip';
 import { distance, pathLength } from './geometry/point';
+import { simplifiedIndices } from './geometry/simplify';
 import type { Point } from './geometry/types';
 import { LIMITS } from './limits';
 import type { InkSample, Stroke, StrokeStyle } from './model';
 import { splitLongRun, startAtZero } from './sample-runs';
+
+/**
+ * How far a baked point may be dropped from the visible line, in document
+ * units. The centerline of a stroke has about one point per unit; most of them
+ * lie on a nearly straight run and add nothing to the shape. Without dropping
+ * them, a fragment holds several times the samples of its stroke, and cutting
+ * it again bakes all of them again.
+ */
+const BAKE_TOLERANCE = 0.05;
 
 /** A visible piece of a centerline after cutting. */
 export type LinePiece = {
@@ -49,7 +59,9 @@ function sampleWalker(first: InkSample, samples: readonly InkSample[]) {
 /**
  * Turns a visible piece of a stroke's centerline into the samples of new
  * strokes ("baking"). The points of the piece become the positions, so the
- * fragment keeps exactly the shape it had. Time, pressure and angles are not
+ * fragment keeps the shape it had; points within `BAKE_TOLERANCE` of the line
+ * through their neighbours are left out. Cutting a fragment again keeps its
+ * sample count about the same, because its own samples lie on its centerline. Time, pressure and angles are not
  * part of the line; they come from the raw sample at the same share of the
  * path length, so they keep their course along the stroke.
  *
@@ -65,16 +77,21 @@ export function bakePiece(
 	if (first === undefined) return [];
 	const total = pathLength(stroke.samples);
 	const sampleAt = sampleWalker(first, stroke.samples);
+	const kept = simplifiedIndices(piece.points, BAKE_TOLERANCE);
 	const samples: InkSample[] = [];
 	let along = piece.from;
 	let previous: Point | undefined;
-	for (const point of piece.points) {
+	let next = 0;
+	piece.points.forEach((point, index) => {
 		if (previous !== undefined) along += distance(previous, point);
 		previous = point;
+		// The path share is measured on every point, so dropped points still count.
+		if (kept[next] !== index) return;
+		next++;
 		const share =
 			centerlineLength > 0 ? Math.min(1, along / centerlineLength) : 0;
 		samples.push({ ...sampleAt(share * total), x: point.x, y: point.y });
-	}
+	});
 	return splitLongRun(startAtZero(samples), LIMITS.maxSamplesPerElement).map(
 		startAtZero,
 	);

@@ -318,12 +318,46 @@ describe('eraseStroke', () => {
 		}
 	});
 
-	it('splits a fragment with more points than a stroke may hold', () => {
-		// A long smoothing-off line has about one centerline point per unit.
+	it('erasing along a line keeps the rest the size of the original and in place', () => {
 		const samples: InkSample[] = [];
-		for (let i = 0; i <= 200; i++) {
-			const turn = i % 2 === 0 ? 0 : 1000;
-			samples.push({ x: 10 + turn, y: 10 + i * 5, time: i, pressure: 0.5 });
+		for (let i = 0; i <= 120; i++) {
+			const x = 100 + i * 3.3;
+			samples.push({
+				x,
+				y: 500 + Math.sin(x / 80) * 40,
+				time: i * 4,
+				pressure: 0.5,
+			});
+		}
+		let rest: Stroke = { type: 'stroke', id: 'long', samples, style: STYLE };
+		const original = getCenterline(rest);
+
+		// Each step cuts the start off the rest, as an eraser that follows the line does.
+		for (let step = 0; step < 60; step++) {
+			const start = rest.samples[0] ?? { x: 0, y: 0 };
+			const next = eraseStroke(rest, [start], 3, 'partial', ids)?.at(-1);
+			if (next === undefined || next.type !== 'stroke') break;
+			expect(next.samples.length).toBeLessThanOrEqual(samples.length);
+			rest = next;
+		}
+
+		expect(rest.id).not.toBe('long');
+		for (const point of getCenterline(rest)) {
+			expect(distanceToLine(point, original)).toBeLessThan(0.15);
+		}
+	});
+
+	it('splits a fragment with more points than a stroke may hold', () => {
+		// A tight zigzag: every sample is a corner, so baking keeps all of them
+		// and the curves between them.
+		const samples: InkSample[] = [];
+		for (let i = 0; i < 9000; i++) {
+			samples.push({
+				x: 10 + (i % 1000),
+				y: 20 + Math.floor(i / 1000) * 100 + (i % 2 === 0 ? 2 : -2),
+				time: i,
+				pressure: 0.5,
+			});
 		}
 		const stroke: Stroke = {
 			type: 'stroke',
@@ -336,19 +370,23 @@ describe('eraseStroke', () => {
 		);
 
 		const fragments =
-			eraseStroke(stroke, [{ x: 10, y: 10 }], 2, 'partial', ids) ?? [];
+			eraseStroke(stroke, [{ x: 10, y: 22 }], 2, 'partial', ids) ?? [];
 
-		expect(fragments.length).toBeGreaterThan(1);
 		for (const fragment of fragments) {
 			expect(fragment.samples.length).toBeLessThanOrEqual(
 				LIMITS.maxSamplesPerElement,
 			);
 			expect(fragment.samples[0]?.time).toBe(0);
 		}
-		// Neighbouring parts share their boundary point, so the line stays connected.
-		expect(fragments[1]?.samples[0]).toMatchObject({
-			x: fragments[0]?.samples.at(-1)?.x,
-			y: fragments[0]?.samples.at(-1)?.y,
+		// The long piece became several parts. Neighbouring parts share their
+		// boundary point, so the line stays connected.
+		const full = fragments.findIndex(
+			(fragment) => fragment.samples.length === LIMITS.maxSamplesPerElement,
+		);
+		expect(full).toBeGreaterThanOrEqual(0);
+		expect(fragments[full + 1]?.samples[0]).toMatchObject({
+			x: fragments[full]?.samples.at(-1)?.x,
+			y: fragments[full]?.samples.at(-1)?.y,
 		});
 	});
 

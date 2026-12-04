@@ -1,5 +1,10 @@
 import type { Command } from './commands';
-import { applyCommand, clearCommand, isEmptyCommand } from './commands';
+import {
+	applyCommand,
+	clearCommand,
+	diffCommand,
+	isEmptyCommand,
+} from './commands';
 import { createDocument } from './create';
 import type { Clock } from './environment';
 import type { History } from './history';
@@ -51,11 +56,15 @@ export type EditorStore = {
 	redo(): boolean;
 	/** Removes every element as one undoable entry. Does nothing on an empty document. */
 	clear(): boolean;
-	/** Starts collecting the commands of one gesture. Cancels a gesture that is still active. */
+	/** Starts a gesture. Cancels a gesture that is still active. */
 	beginGesture(): void;
 	/** Applies a command right away, as part of the active gesture. Ignored without one. */
 	preview(command: Command): boolean;
-	/** Turns everything the gesture applied into one history entry. */
+	/**
+	 * Turns the result of the gesture into one history entry: one command from
+	 * the document at its start to the document now. Intermediate states, such
+	 * as fragments that were cut again later in the gesture, are not kept.
+	 */
 	commitGesture(): boolean;
 	/** Restores the document exactly as it was when the gesture began. */
 	cancelGesture(): boolean;
@@ -63,7 +72,6 @@ export type EditorStore = {
 
 type Gesture = {
 	readonly start: InkDocument;
-	readonly commands: Command[];
 };
 
 export function createEditorStore(options: EditorStoreOptions): EditorStore {
@@ -171,13 +179,12 @@ export function createEditorStore(options: EditorStoreOptions): EditorStore {
 
 		beginGesture() {
 			dropGesture();
-			gesture = { start: document, commands: [] };
+			gesture = { start: document };
 			publish();
 		},
 
 		preview(command) {
 			if (gesture === undefined || isEmptyCommand(command)) return false;
-			gesture.commands.push(command);
 			document = touched(applyCommand(document, command));
 			publish();
 			return true;
@@ -185,14 +192,13 @@ export function createEditorStore(options: EditorStoreOptions): EditorStore {
 
 		commitGesture() {
 			if (gesture === undefined) return false;
-			const { commands } = gesture;
+			const change = diffCommand(gesture.start, document);
 			gesture = undefined;
 			// The document already shows the gesture; only the history entry is missing.
-			if (commands.length > 0) {
-				history = recordEntry(history, [...commands], limit);
-			}
+			const changed = !isEmptyCommand(change);
+			if (changed) history = recordEntry(history, [change], limit);
 			publish();
-			return commands.length > 0;
+			return changed;
 		},
 
 		cancelGesture() {

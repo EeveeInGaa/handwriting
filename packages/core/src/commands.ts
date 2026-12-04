@@ -129,6 +129,31 @@ export function replaceElementsCommand(
 	return { type: 'change-elements', removed, added };
 }
 
+/**
+ * The net change from `before` to `after` as one command: the elements that
+ * left and the elements that arrived, compared by identity. Elements in both
+ * must keep their relative order, which every command here guarantees, because
+ * commands only remove and insert. Applying the result to `before` gives
+ * `after`, and reverting it gives `before` again.
+ *
+ * A gesture uses it to record only its result. An element it added and then
+ * replaced again, such as a fragment cut a second time, is not in either
+ * document and so does not stay in the history.
+ */
+export function diffCommand(before: InkDocument, after: InkDocument): Command {
+	const kept = new Set<DocumentElement>(after.elements);
+	const old = new Set<DocumentElement>(before.elements);
+	const removed: PositionedElement[] = [];
+	const added: PositionedElement[] = [];
+	before.elements.forEach((element, index) => {
+		if (!kept.has(element)) removed.push({ index, element });
+	});
+	after.elements.forEach((element, index) => {
+		if (!old.has(element)) added.push({ index, element });
+	});
+	return { type: 'change-elements', removed, added };
+}
+
 /** Removes every element. On an empty document the command is empty. */
 export function clearCommand(document: InkDocument): Command {
 	return {
