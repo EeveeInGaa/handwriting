@@ -1,12 +1,16 @@
 import type {
+	Bounds,
 	HexColor,
 	LiveEraser,
 	LiveStroke,
 	Point,
+	Stroke,
 } from '@handwriting/core';
 import type { Context2D } from './context';
 import type { LayerView } from './layer-view';
 import { drawPolyline } from './polyline';
+import type { ScratchLayer } from './static-layer';
+import { drawStrokes } from './static-layer';
 
 /**
  * What a hovering pen or mouse shows under it: the spot the next gesture
@@ -23,6 +27,13 @@ export type HoverTip = {
 		readonly opacity: number;
 	};
 };
+
+/** A dashed outline that shows what a selection gesture covers or what is selected. */
+export type SelectionOverlay =
+	/** A lasso in progress, drawn closed back to its start. */
+	| { readonly kind: 'path'; readonly points: readonly Point[] }
+	/** A rectangle in progress, or the frame around the selection. */
+	| { readonly kind: 'box'; readonly bounds: Bounds };
 
 /**
  * Draws the stroke in progress on two stacked layers. The ink layer keeps the
@@ -46,18 +57,37 @@ export type LiveLayer = {
 	 * `undefined` leaves the layers alone; the next `draw` clears the tip.
 	 */
 	drawHover(tip: HoverTip | undefined, outlineColor: string): void;
+	/**
+	 * Draws strokes that are being moved, shifted by the offset, on the ink
+	 * layer. The host keeps them off the static layer meanwhile, so they do not
+	 * show twice. The next `draw` clears them.
+	 */
+	drawMoving(
+		strokes: readonly Stroke[],
+		offset: Point,
+		scratch: ScratchLayer,
+	): void;
+	/**
+	 * Draws a selection outline on the tail layer, after `draw`. `undefined`
+	 * leaves the layers alone; the next `draw` clears the outline.
+	 */
+	drawSelection(overlay: SelectionOverlay | undefined, color: string): void;
 	/** Applies a new buffer size. The next `draw` repaints the whole stroke. */
 	setView(view: LayerView): void;
 };
 
 /** Width of the eraser and hover outlines in document units: a thin line at the default zoom. */
 const OUTLINE_WIDTH = 1;
+/** Dashes of a selection outline in document units, so it reads as a frame, not as ink. */
+const SELECTION_DASH = [6, 4];
 
 export function createLiveLayer(ink: Context2D, tail: Context2D): LiveLayer {
 	let view: LayerView = { size: 1, pixelsPerUnit: 1 };
 	let frozen: readonly Point[] | undefined;
 	let drawnCount = 0;
 	let tailDirty = false;
+	/** Whether the ink layer shows strokes that are being moved. */
+	let movingDrawn = false;
 
 	function clear(context: Context2D): void {
 		context.setTransform(1, 0, 0, 1, 0, 0);
@@ -80,14 +110,16 @@ export function createLiveLayer(ink: Context2D, tail: Context2D): LiveLayer {
 		frozen = undefined;
 		drawnCount = 0;
 		tailDirty = false;
+		movingDrawn = false;
 	}
 
 	return {
 		draw(live) {
 			if (live === undefined) {
-				if (frozen !== undefined || tailDirty) reset();
+				if (frozen !== undefined || tailDirty || movingDrawn) reset();
 				return;
 			}
+			if (movingDrawn) reset();
 			if (live.frozen !== frozen) {
 				clear(ink);
 				frozen = live.frozen;
@@ -127,6 +159,45 @@ export function createLiveLayer(ink: Context2D, tail: Context2D): LiveLayer {
 				tail.globalAlpha = 1;
 			}
 			outline(center, tip.outline, outlineColor);
+			tailDirty = true;
+		},
+
+		drawMoving(strokes, offset, scratch) {
+			clear(ink);
+			frozen = undefined;
+			drawnCount = 0;
+			drawStrokes(ink, scratch, view, strokes, offset);
+			// Back to plain document units for the next frame.
+			const scale = view.pixelsPerUnit;
+			ink.setTransform(scale, 0, 0, scale, 0, 0);
+			movingDrawn = true;
+		},
+
+		drawSelection(overlay, color) {
+			if (overlay === undefined) return;
+			clear(tail);
+			tail.beginPath();
+			if (overlay.kind === 'box') {
+				const { minX, minY, maxX, maxY } = overlay.bounds;
+				tail.moveTo(minX, minY);
+				tail.lineTo(maxX, minY);
+				tail.lineTo(maxX, maxY);
+				tail.lineTo(minX, maxY);
+				tail.lineTo(minX, minY);
+			} else {
+				const [first, ...rest] = overlay.points;
+				if (first === undefined) return;
+				tail.moveTo(first.x, first.y);
+				for (const point of rest) tail.lineTo(point.x, point.y);
+				tail.lineTo(first.x, first.y);
+			}
+			tail.lineWidth = OUTLINE_WIDTH;
+			tail.lineCap = 'butt';
+			tail.lineJoin = 'miter';
+			tail.strokeStyle = color;
+			tail.setLineDash(SELECTION_DASH);
+			tail.stroke();
+			tail.setLineDash([]);
 			tailDirty = true;
 		},
 

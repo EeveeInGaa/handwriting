@@ -15,11 +15,22 @@ export const strings = {
 	clearedAnnouncement: 'Canvas cleared',
 	tools: 'Tools',
 	/** Names of the tools, keyed like `TOOLS`. */
-	toolNames: { pen: 'Pen', eraser: 'Eraser' },
+	toolNames: { pen: 'Pen', eraser: 'Eraser', select: 'Select' },
 	/** The keys that pick a tool; the same on every platform. */
-	toolKeys: { pen: 'P', eraser: 'E' },
+	toolKeys: { pen: 'P', eraser: 'E', select: 'S' },
 	penSettings: 'Pen settings',
 	eraserSettings: 'Eraser settings',
+	selectionSettings: 'Selection settings',
+	selectionShape: 'Shape',
+	/** Names of the selection shapes, keyed like `SELECTION_SHAPES`. */
+	selectionShapeNames: { lasso: 'Lasso', rectangle: 'Rectangle' },
+	deleteSelection: 'Delete selection',
+	deleteKey: 'Delete',
+	/** Announced whenever the number of selected strokes changes. */
+	selectedAnnouncement: (count: number): string =>
+		count === 0
+			? ''
+			: `${count} ${count === 1 ? 'stroke' : 'strokes'} selected`,
 	eraserMode: 'Mode',
 	/** Names of the eraser modes, keyed like `ERASER_MODES`. */
 	eraserModeNames: { whole: 'Whole line', partial: 'Partial' },

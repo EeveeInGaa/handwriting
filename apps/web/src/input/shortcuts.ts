@@ -1,9 +1,26 @@
 import type { Tool } from '../preferences';
 
-export type ShortcutAction = 'undo' | 'redo' | Tool;
+export type ShortcutAction =
+	| 'undo'
+	| 'redo'
+	| 'selectAll'
+	| 'deselect'
+	| 'deleteSelection'
+	| Tool;
 
 /** Single letters that pick a tool, without any modifier. */
-const TOOL_KEYS: Readonly<Record<string, Tool>> = { p: 'pen', e: 'eraser' };
+const TOOL_KEYS: Readonly<Record<string, Tool>> = {
+	p: 'pen',
+	e: 'eraser',
+	s: 'select',
+};
+
+/** Keys without a modifier that act on the selection. */
+const SELECTION_KEYS: Readonly<Record<string, ShortcutAction>> = {
+	Escape: 'deselect',
+	Delete: 'deleteSelection',
+	Backspace: 'deleteSelection',
+};
 
 /** The fields of a `KeyboardEvent` that decide a shortcut. */
 export type KeyInput = {
@@ -34,22 +51,20 @@ function letterOf(input: KeyInput): string | undefined {
 
 /**
  * ⌘Z / ⇧⌘Z on Apple platforms. Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y elsewhere,
- * where Ctrl+Y is the usual redo key. Only the platform's own modifier counts,
- * and Alt never does. P and E without any modifier pick the pen and the eraser.
+ * where Ctrl+Y is the usual redo key. ⌘A / Ctrl+A selects everything. Only
+ * the platform's own modifier counts, and Alt never does. P, E and S without
+ * any modifier pick the pen, the eraser and the selection tool; Escape
+ * deselects, Delete and Backspace delete the selection.
  */
 export function shortcutFor(
 	input: KeyInput,
 	apple: boolean,
 ): ShortcutAction | undefined {
 	const letter = letterOf(input);
-	if (
-		!input.metaKey &&
-		!input.ctrlKey &&
-		!input.altKey &&
-		!input.shiftKey &&
-		letter !== undefined
-	) {
-		return TOOL_KEYS[letter];
+	if (!input.metaKey && !input.ctrlKey && !input.altKey && !input.shiftKey) {
+		const action = SELECTION_KEYS[input.key];
+		if (action !== undefined) return action;
+		return letter === undefined ? undefined : TOOL_KEYS[letter];
 	}
 
 	const modifier = apple
@@ -58,6 +73,7 @@ export function shortcutFor(
 	if (!modifier || input.altKey) return undefined;
 
 	if (letter === 'z') return input.shiftKey ? 'redo' : 'undo';
+	if (letter === 'a' && !input.shiftKey) return 'selectAll';
 	if (letter === 'y' && !apple && !input.shiftKey) return 'redo';
 	return undefined;
 }
@@ -109,6 +125,14 @@ export function attachShortcuts(
 		if (event.target instanceof Element && isTextEntry(event.target)) return;
 		const action = shortcutFor(event, apple);
 		if (action === undefined) return;
+		// Escape closes an open panel first; the browser does that only when
+		// the event is not cancelled, and the selection stays.
+		if (
+			action === 'deselect' &&
+			target.document.querySelector(':popover-open') !== null
+		) {
+			return;
+		}
 		// Handled even while drawing, when the action itself does nothing, so
 		// the browser never runs its own undo.
 		event.preventDefault();

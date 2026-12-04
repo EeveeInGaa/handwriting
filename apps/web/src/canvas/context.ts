@@ -17,6 +17,7 @@ export type Context2D = Pick<
 	| 'lineTo'
 	| 'lineWidth'
 	| 'moveTo'
+	| 'setLineDash'
 	| 'setTransform'
 	| 'stroke'
 	| 'strokeStyle'

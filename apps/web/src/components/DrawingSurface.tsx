@@ -1,17 +1,23 @@
 import type {
+	Bounds,
 	EditorStore,
 	EraserController,
+	InkDocument,
 	PenController,
+	Point,
+	SelectionController,
 } from '@handwriting/core';
+import { CANVAS_SIZE, selectionBounds } from '@handwriting/core';
 import { useEffect, useRef } from 'react';
 import type { LayerView } from '../canvas/layer-view';
 import { layerView } from '../canvas/layer-view';
+import type { SelectionOverlay } from '../canvas/live-layer';
 import { createLiveLayer } from '../canvas/live-layer';
 import type { ScratchLayer, StaticLayerColors } from '../canvas/static-layer';
 import { drawStaticLayer } from '../canvas/static-layer';
 import { hoverTip } from '../hover-tip';
 import type { FingerTapDetector } from '../input/finger-taps';
-import { eraserTool, penTool } from '../input/ink-tools';
+import { eraserTool, penTool, selectionTool } from '../input/ink-tools';
 import type { PointerHover } from '../input/pointer-adapter';
 import { attachPointerAdapter } from '../input/pointer-adapter';
 import type { PreferencesStore } from '../preferences-store';
@@ -21,6 +27,7 @@ type DrawingSurfaceProps = {
 	readonly store: EditorStore;
 	readonly pen: PenController;
 	readonly eraser: EraserController;
+	readonly selection: SelectionController;
 	/** Counts the fingers down, so a finger that starts a tap does not ink. */
 	readonly taps: FingerTapDetector;
 	/** Active tool, pen style, eraser settings and pen-only mode for new gestures. */
@@ -47,6 +54,27 @@ type SurfaceElements = {
 	readonly tailCanvas: HTMLCanvasElement;
 };
 
+/** Space between the selected ink and the frame around it, in screen points. */
+const SELECTION_FRAME_GAP = 6;
+
+function grow(bounds: Bounds, amount: number, offset: Point): Bounds {
+	return {
+		minX: bounds.minX - amount + offset.x,
+		minY: bounds.minY - amount + offset.y,
+		maxX: bounds.maxX + amount + offset.x,
+		maxY: bounds.maxY + amount + offset.y,
+	};
+}
+
+function boxBetween(from: Point, to: Point): Bounds {
+	return {
+		minX: Math.min(from.x, to.x),
+		minY: Math.min(from.y, to.y),
+		maxX: Math.max(from.x, to.x),
+		maxY: Math.max(from.y, to.y),
+	};
+}
+
 /**
  * Connects the canvases to the store and the pen. Everything here runs outside
  * React rendering: pointer events, frames and store changes draw directly, so
@@ -57,15 +85,18 @@ function mountSurface(
 	store: EditorStore,
 	pen: PenController,
 	eraser: EraserController,
+	selection: SelectionController,
 	taps: FingerTapDetector,
 	preferences: PreferencesStore,
 ): () => void {
 	const { surface, staticCanvas, live, inkCanvas, tailCanvas } = elements;
 	const colors: StaticLayerColors = { paper: readToken('--color-paper') };
 	const outlineColor = readToken('--color-ink');
+	const selectionColor = readToken('--color-selection');
 	const tools = {
 		pen: penTool(pen, () => preferences.getSnapshot().pen),
 		eraser: eraserTool(eraser, () => preferences.getSnapshot().eraser),
+		select: selectionTool(selection, () => preferences.getSnapshot().selection),
 	};
 	const staticContext = context2d(staticCanvas);
 	// Never shown: translucent strokes are drawn here before they are blended in.
@@ -79,17 +110,83 @@ function mountSurface(
 		context2d(tailCanvas),
 	);
 	let view: LayerView = layerView(0, 1);
+	/** Document units per CSS pixel, for sizes given in screen points. */
+	let unitsPerPixel = 1;
 	let hover: PointerHover | undefined;
 	let drawnDocument = store.getSnapshot().document;
+	/** Whether the static layer leaves out the selection, because it is being moved. */
+	let drawnWithoutSelection = false;
+
+	function moving(): boolean {
+		return selection.getLive()?.kind === 'move';
+	}
+
+	/** While the selection moves, the live layer shows it, so the static layer leaves it out. */
+	function staticDocument(document: InkDocument): InkDocument {
+		if (!drawnWithoutSelection) return document;
+		const { ids } = selection.getSnapshot();
+		return {
+			...document,
+			elements: document.elements.filter((element) => !ids.has(element.id)),
+		};
+	}
 
 	function drawStatic(): void {
 		drawnDocument = store.getSnapshot().document;
-		drawStaticLayer(staticContext, scratch, view, drawnDocument, colors);
+		drawnWithoutSelection = moving();
+		drawStaticLayer(
+			staticContext,
+			scratch,
+			view,
+			staticDocument(drawnDocument),
+			colors,
+		);
+	}
+
+	/** The dashed outline of a selection gesture, or the frame around the selection. */
+	function selectionOverlay(): SelectionOverlay | undefined {
+		if (preferences.getSnapshot().tool !== 'select') return undefined;
+		const live = selection.getLive();
+		if (live?.kind === 'lasso') return { kind: 'path', points: live.points };
+		if (live?.kind === 'rectangle') {
+			return { kind: 'box', bounds: boxBetween(live.from, live.to) };
+		}
+		const bounds = selectionBounds(
+			store.getSnapshot().document,
+			selection.getSnapshot().ids,
+		);
+		if (bounds === undefined) return undefined;
+		const offset = live?.kind === 'move' ? live.offset : { x: 0, y: 0 };
+		return {
+			kind: 'box',
+			bounds: grow(bounds, SELECTION_FRAME_GAP * unitsPerPixel, offset),
+		};
+	}
+
+	/** The selection tool shows the system cursor; over the selection, one that says it can move. */
+	function updateCursor(): void {
+		let cursor = '';
+		if (preferences.getSnapshot().tool === 'select') {
+			const bounds = selectionBounds(
+				store.getSnapshot().document,
+				selection.getSnapshot().ids,
+			);
+			const point = hover?.point;
+			const over =
+				bounds !== undefined &&
+				point !== undefined &&
+				point.x >= bounds.minX &&
+				point.x <= bounds.maxX &&
+				point.y >= bounds.minY &&
+				point.y <= bounds.maxY;
+			cursor = over || moving() ? 'move' : 'default';
+		}
+		surface.style.cursor = cursor;
 	}
 
 	/** The tip of a hovering pen or mouse, while no gesture is in progress. */
 	function currentTip() {
-		if (hover === undefined) return undefined;
+		if (hover === undefined || selection.isActive()) return undefined;
 		const { tool, pen: style, eraser: settings } = preferences.getSnapshot();
 		return hoverTip(tool, style, settings, hover.point, hover.unitsPerPixel);
 	}
@@ -103,9 +200,22 @@ function mountSurface(
 		else if (outline !== undefined || tip !== undefined) {
 			live.style.opacity = '1';
 		}
+		const gesture = selection.getLive();
+		const overlay = selectionOverlay();
+		if (gesture?.kind === 'move' || overlay !== undefined) {
+			live.style.opacity = '1';
+		}
 		liveLayer.draw(stroke);
+		if (gesture?.kind === 'move') {
+			const { ids } = selection.getSnapshot();
+			const strokes = store
+				.getSnapshot()
+				.document.elements.filter((element) => ids.has(element.id));
+			liveLayer.drawMoving(strokes, gesture.offset, scratch);
+		}
 		liveLayer.drawEraser(outline, outlineColor);
 		liveLayer.drawHover(tip, outlineColor);
+		liveLayer.drawSelection(overlay, selectionColor);
 	}
 
 	let frame = 0;
@@ -121,10 +231,9 @@ function mountSurface(
 	}
 
 	function resize(): void {
-		view = layerView(
-			surface.getBoundingClientRect().width,
-			window.devicePixelRatio,
-		);
+		const width = surface.getBoundingClientRect().width;
+		view = layerView(width, window.devicePixelRatio);
+		unitsPerPixel = width > 0 ? CANVAS_SIZE / width : 1;
 		for (const canvas of [staticCanvas, scratchCanvas, inkCanvas, tailCanvas]) {
 			canvas.width = view.size;
 			canvas.height = view.size;
@@ -155,8 +264,23 @@ function mountSurface(
 		if (store.getSnapshot().document !== drawnDocument) drawStatic();
 		drawLive();
 	});
-	// Picking another tool or setting while hovering (P, E) updates the tip.
-	const unsubscribePreferences = preferences.subscribe(scheduleFrame);
+	// Picking another tool or setting while hovering (P, E, S) updates the tip.
+	const unsubscribePreferences = preferences.subscribe(() => {
+		updateCursor();
+		scheduleFrame();
+	});
+	// A move that starts or ends swaps the selection between the static and the
+	// live layer. Both are redrawn in the same task, so it never shows twice or
+	// not at all. Every other change waits for the next frame.
+	const unsubscribeSelection = selection.subscribe(() => {
+		updateCursor();
+		if (moving() !== drawnWithoutSelection) {
+			drawStatic();
+			drawLive();
+		} else {
+			scheduleFrame();
+		}
+	});
 	// The observer also reports the first size, which draws the first frame.
 	const observer = new ResizeObserver(resize);
 	observer.observe(surface);
@@ -174,6 +298,7 @@ function mountSurface(
 		onHover: (next) => {
 			if (next === undefined && hover === undefined) return;
 			hover = next;
+			updateCursor();
 			scheduleFrame();
 		},
 	});
@@ -182,8 +307,10 @@ function mountSurface(
 		detach();
 		pen.cancel();
 		eraser.cancel();
+		selection.cancel();
 		unsubscribe();
 		unsubscribePreferences();
+		unsubscribeSelection();
 		observer.disconnect();
 		ratioQuery?.removeEventListener('change', onRatioChange);
 		cancelAnimationFrame(frame);
@@ -200,6 +327,7 @@ export function DrawingSurface({
 	store,
 	pen,
 	eraser,
+	selection,
 	taps,
 	preferences,
 }: DrawingSurfaceProps) {
@@ -223,10 +351,11 @@ export function DrawingSurface({
 			store,
 			pen,
 			eraser,
+			selection,
 			taps,
 			preferences,
 		);
-	}, [store, pen, eraser, taps, preferences]);
+	}, [store, pen, eraser, selection, taps, preferences]);
 
 	return (
 		<div

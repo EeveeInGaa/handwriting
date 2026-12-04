@@ -4,10 +4,13 @@ import type {
 	LiveEraser,
 	PenController,
 	Point,
+	SelectionController,
 	StrokeStyle,
 } from '@handwriting/core';
 import type { EraserPreferences } from '../eraser-presets';
 import { eraserRadius } from '../eraser-presets';
+import type { SelectionPreferences } from '../selection-presets';
+import { selectionGesture } from '../selection-presets';
 
 /**
  * What the pointer adapter drives during one gesture, whichever tool it is.
@@ -96,5 +99,23 @@ export function eraserTool(
 			if (live === undefined || predicted === undefined) return live;
 			return { center: predicted, radius: live.radius };
 		},
+	};
+}
+
+/**
+ * The selection tool with its shape, read when a gesture begins. Tolerances
+ * are in screen points and converted with the zoom of the gesture. Predicted
+ * points are left out: a lasso or a move follows only where the pointer was.
+ */
+export function selectionTool(
+	selection: SelectionController,
+	settings: () => SelectionPreferences,
+): InkTool {
+	return {
+		begin: (sample, unitsPerPixel) =>
+			selection.begin(sample, selectionGesture(settings(), unitsPerPixel)),
+		move: (samples) => selection.move(samples),
+		end: () => selection.end(),
+		cancel: () => selection.cancel(),
 	};
 }

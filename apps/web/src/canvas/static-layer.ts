@@ -1,4 +1,4 @@
-import type { Bounds, InkDocument, Stroke } from '@handwriting/core';
+import type { Bounds, InkDocument, Point, Stroke } from '@handwriting/core';
 import { getCenterline, getStrokeBounds } from '@handwriting/core';
 import type { Context2D } from './context';
 import type { LayerView } from './layer-view';
@@ -25,17 +25,26 @@ type PixelRect = {
 	readonly height: number;
 };
 
+const NO_OFFSET: Point = { x: 0, y: 0 };
+
 /** The buffer pixels a stroke can touch, with one pixel to spare for anti-aliasing. */
 function pixelRect(
 	bounds: Bounds | undefined,
 	view: LayerView,
+	offset: Point,
 ): PixelRect | undefined {
 	if (bounds === undefined) return undefined;
 	const scale = view.pixelsPerUnit;
-	const x = Math.max(0, Math.floor(bounds.minX * scale) - 1);
-	const y = Math.max(0, Math.floor(bounds.minY * scale) - 1);
-	const right = Math.min(view.size, Math.ceil(bounds.maxX * scale) + 1);
-	const bottom = Math.min(view.size, Math.ceil(bounds.maxY * scale) + 1);
+	const x = Math.max(0, Math.floor((bounds.minX + offset.x) * scale) - 1);
+	const y = Math.max(0, Math.floor((bounds.minY + offset.y) * scale) - 1);
+	const right = Math.min(
+		view.size,
+		Math.ceil((bounds.maxX + offset.x) * scale) + 1,
+	);
+	const bottom = Math.min(
+		view.size,
+		Math.ceil((bounds.maxY + offset.y) * scale) + 1,
+	);
 	if (right <= x || bottom <= y) return undefined;
 	return { x, y, width: right - x, height: bottom - y };
 }
@@ -61,16 +70,16 @@ function drawTranslucentStroke(
 	scratch: ScratchLayer,
 	view: LayerView,
 	stroke: Stroke,
+	offset: Point,
 ): void {
-	const rect = pixelRect(getStrokeBounds(stroke), view);
+	const rect = pixelRect(getStrokeBounds(stroke), view, offset);
 	if (rect === undefined) return;
-	const scale = view.pixelsPerUnit;
 	const { x, y, width, height } = rect;
 
 	const buffer = scratch.context;
 	buffer.setTransform(1, 0, 0, 1, 0, 0);
 	buffer.clearRect(x, y, width, height);
-	buffer.setTransform(scale, 0, 0, scale, 0, 0);
+	setUnits(buffer, view, offset);
 	buffer.globalAlpha = 1;
 	drawStroke(buffer, stroke);
 
@@ -78,7 +87,35 @@ function drawTranslucentStroke(
 	context.globalAlpha = stroke.style.opacity;
 	context.drawImage(scratch.image, x, y, width, height, x, y, width, height);
 	context.globalAlpha = 1;
-	context.setTransform(scale, 0, 0, scale, 0, 0);
+	setUnits(context, view, offset);
+}
+
+/** Draws in document units, shifted by the offset. */
+function setUnits(context: Context2D, view: LayerView, offset: Point): void {
+	const scale = view.pixelsPerUnit;
+	context.setTransform(scale, 0, 0, scale, offset.x * scale, offset.y * scale);
+}
+
+/**
+ * Draws strokes in their order, each at its opacity, shifted by the offset.
+ * The static layer draws the document with it; the live layer draws a
+ * selection that is being moved.
+ */
+export function drawStrokes(
+	context: Context2D,
+	scratch: ScratchLayer,
+	view: LayerView,
+	strokes: readonly Stroke[],
+	offset: Point = NO_OFFSET,
+): void {
+	setUnits(context, view, offset);
+	for (const stroke of strokes) {
+		if (stroke.style.opacity < 1) {
+			drawTranslucentStroke(context, scratch, view, stroke, offset);
+		} else {
+			drawStroke(context, stroke);
+		}
+	}
 }
 
 /**
@@ -98,14 +135,5 @@ export function drawStaticLayer(
 	context.globalAlpha = 1;
 	context.fillStyle = colors.paper;
 	context.fillRect(0, 0, view.size, view.size);
-
-	const scale = view.pixelsPerUnit;
-	context.setTransform(scale, 0, 0, scale, 0, 0);
-	for (const element of document.elements) {
-		if (element.style.opacity < 1) {
-			drawTranslucentStroke(context, scratch, view, element);
-		} else {
-			drawStroke(context, element);
-		}
-	}
+	drawStrokes(context, scratch, view, document.elements);
 }

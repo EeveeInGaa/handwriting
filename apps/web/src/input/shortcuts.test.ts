@@ -59,11 +59,31 @@ describe('shortcutFor', () => {
 		expect(shortcutFor(cyrillic, false)).toBe('undo');
 	});
 
-	it('picks the pen with P and the eraser with E, on every platform', () => {
+	it('picks the pen with P, the eraser with E and the selection with S, on every platform', () => {
 		for (const apple of [true, false]) {
 			expect(shortcutFor(keys('p'), apple)).toBe('pen');
 			expect(shortcutFor(keys('E'), apple)).toBe('eraser');
+			expect(shortcutFor(keys('s'), apple)).toBe('select');
 		}
+	});
+
+	it('selects all with ⌘A on Apple platforms and Ctrl+A elsewhere', () => {
+		expect(shortcutFor(keys('a', { metaKey: true }), true)).toBe('selectAll');
+		expect(shortcutFor(keys('a', { ctrlKey: true }), false)).toBe('selectAll');
+		expect(shortcutFor(keys('a', { ctrlKey: true }), true)).toBeUndefined();
+		expect(
+			shortcutFor(keys('a', { metaKey: true, shiftKey: true }), true),
+		).toBeUndefined();
+	});
+
+	it('deselects with Escape and deletes the selection with Delete or Backspace', () => {
+		const plain = (key: string) => ({ ...keys(key), code: key });
+		expect(shortcutFor(plain('Escape'), true)).toBe('deselect');
+		expect(shortcutFor(plain('Delete'), false)).toBe('deleteSelection');
+		expect(shortcutFor(plain('Backspace'), true)).toBe('deleteSelection');
+		expect(
+			shortcutFor({ ...plain('Backspace'), metaKey: true }, true),
+		).toBeUndefined();
 	});
 
 	it('leaves P and E with any modifier to the browser', () => {

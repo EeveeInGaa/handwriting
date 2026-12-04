@@ -7,6 +7,7 @@ const initial: Preferences = {
 	tool: 'pen',
 	pen: { color: '#1f1f24', width: 4, opacity: 1, smoothing: 0.2 },
 	eraser: { mode: 'whole', size: 16 },
+	selection: { shape: 'lasso' },
 	penOnly: 'auto',
 	hand: 'right',
 };
@@ -133,6 +134,16 @@ describe('createPreferencesStore', () => {
 
 		expect(store.getSnapshot().eraser).toEqual({ mode: 'partial', size: 64 });
 		expect(saved).toHaveLength(2);
+	});
+
+	it('changes the selection shape and saves only real changes', () => {
+		const { store, saved } = setup();
+
+		store.setSelection({ shape: 'rectangle' });
+		store.setSelection({ shape: 'rectangle' });
+
+		expect(store.getSnapshot().selection).toEqual({ shape: 'rectangle' });
+		expect(saved).toHaveLength(1);
 	});
 
 	it('switches the tool and notifies only on a real change', () => {

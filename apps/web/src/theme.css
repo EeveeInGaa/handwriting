@@ -15,6 +15,8 @@
 	--color-paper: #fdfcf9;
 	--color-edge: #d6d3cc;
 	--color-ink: #1f1f24;
+	/* Outlines of a selection: apart from every pen color, so a frame never reads as ink. */
+	--color-selection: #2563d9;
 
 	/* Pen presets, in panel order. Strokes store these values, so changing one leaves existing strokes as drawn. */
 	--color-pen-graphite: #1f1f24;

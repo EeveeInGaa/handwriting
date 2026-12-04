@@ -27,6 +27,7 @@ export type {
 	StrokeStyle,
 } from './model';
 export { CANVAS_SIZE, SCHEMA_VERSION } from './model';
+export { selectionBounds } from './select';
 export type { SerializeResult } from './serialization';
 export { parseDocument, serializeDocument } from './serialization';
 export { getStrokeBounds } from './stroke-bounds';
@@ -43,6 +44,15 @@ export type {
 	PenControllerOptions,
 } from './tools/pen-controller';
 export { createPenController } from './tools/pen-controller';
+export type {
+	LiveSelection,
+	SelectionController,
+	SelectionControllerOptions,
+	SelectionGestureSettings,
+	SelectionShape,
+	SelectionSnapshot,
+} from './tools/selection-controller';
+export { createSelectionController } from './tools/selection-controller';
 export type {
 	DocumentError,
 	DocumentErrorCode,

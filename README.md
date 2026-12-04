@@ -33,10 +33,10 @@ Details, priorities and status: [docs/features.md](docs/features.md).
 
 **Selection**
 
-- [ ] Tap to select a stroke
-- [ ] Lasso and rectangle selection
-- [ ] Move and delete
-- [ ] Select all and deselect
+- [x] Tap to select a stroke
+- [x] Lasso and rectangle selection
+- [x] Move and delete
+- [x] Select all and deselect
 - [ ] Duplicate, copy and paste
 - [ ] Edit style of the selection
 - [ ] Rotate and scale with handles
@@ -56,7 +56,7 @@ Details, priorities and status: [docs/features.md](docs/features.md).
 - [x] Undo and redo (shortcuts, two- and three-finger tap)
 - [x] Clear canvas, with undo
 - [x] Preferences saved locally
-- [ ] Desktop shortcuts and tool keys
+- [x] Desktop shortcuts and tool keys
 - [ ] Hold a key to erase temporarily
 - [x] Left-handed mode
 - [x] Hover preview of brush tip and eraser

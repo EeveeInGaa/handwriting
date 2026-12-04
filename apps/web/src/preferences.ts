@@ -8,6 +8,8 @@ import {
 	SMOOTHING_PRESETS,
 	WIDTH_PRESETS,
 } from './pen-presets';
+import type { SelectionPreferences } from './selection-presets';
+import { DEFAULT_SELECTION, SELECTION_SHAPES } from './selection-presets';
 
 /**
  * Whether touch may ink. `auto` lets touch ink until the first pen stroke and
@@ -33,7 +35,7 @@ export const HANDS = ['right', 'left'] as const;
 export type Hand = (typeof HANDS)[number];
 
 /** The tools that act on the canvas. */
-export const TOOLS = ['pen', 'eraser'] as const;
+export const TOOLS = ['pen', 'eraser', 'select'] as const;
 export type Tool = (typeof TOOLS)[number];
 
 /** The tool preferences. Everything but the active tool is kept between visits. */
@@ -46,13 +48,14 @@ export type Preferences = {
 	/** Style of the next stroke. */
 	readonly pen: StrokeStyle;
 	readonly eraser: EraserPreferences;
+	readonly selection: SelectionPreferences;
 	readonly penOnly: PenOnlyMode;
 	readonly hand: Hand;
 };
 
 export const PREFERENCES_KEY = 'handwriting:preferences';
 export const PREFERENCES_VERSION = 1;
-/** Stored preferences take about 120 characters; anything far longer is not ours. */
+/** Stored preferences take about 150 characters; anything far longer is not ours. */
 export const MAX_PREFERENCES_LENGTH = 4096;
 
 /** The part of the Web Storage API the preferences use. */
@@ -63,6 +66,7 @@ export function defaultPreferences(palette: Palette): Preferences {
 		tool: 'pen',
 		pen: defaultPenStyle(palette),
 		eraser: DEFAULT_ERASER,
+		selection: DEFAULT_SELECTION,
 		penOnly: 'auto',
 		hand: 'right',
 	};
@@ -103,6 +107,7 @@ export function parsePreferences(
 
 	const pen = isRecord(data.pen) ? data.pen : {};
 	const eraser = isRecord(data.eraser) ? data.eraser : {};
+	const selection = isRecord(data.selection) ? data.selection : {};
 	return {
 		tool: defaults.tool,
 		pen: {
@@ -123,6 +128,9 @@ export function parsePreferences(
 			mode: oneOf(eraser.mode, ERASER_MODES, defaults.eraser.mode),
 			size: oneOf(eraser.size, ERASER_SIZES, defaults.eraser.size),
 		},
+		selection: {
+			shape: oneOf(selection.shape, SELECTION_SHAPES, defaults.selection.shape),
+		},
 		penOnly: oneOf(data.penOnly, PEN_ONLY_MODES, defaults.penOnly),
 		hand: oneOf(data.hand, HANDS, defaults.hand),
 	};
@@ -134,6 +142,7 @@ export function serializePreferences(preferences: Preferences): string {
 		version: PREFERENCES_VERSION,
 		pen: { color, width, opacity, smoothing },
 		eraser: { mode: preferences.eraser.mode, size: preferences.eraser.size },
+		selection: { shape: preferences.selection.shape },
 		penOnly: preferences.penOnly,
 		hand: preferences.hand,
 	});

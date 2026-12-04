@@ -11,8 +11,9 @@ const OUTLINE_GAP_PIXELS = 1.5;
 
 /**
  * The hover tip of the active tool. The pen shows its color, opacity and
- * width; the eraser shows the outline it erases with. Sizes in screen points
- * are converted with `unitsPerPixel`.
+ * width; the eraser shows the outline it erases with. The selection tool has
+ * no tip: it points at strokes, so it keeps the system cursor. Sizes in screen
+ * points are converted with `unitsPerPixel`.
  */
 export function hoverTip(
 	tool: Tool,
@@ -20,7 +21,8 @@ export function hoverTip(
 	eraser: EraserPreferences,
 	center: Point,
 	unitsPerPixel: number,
-): HoverTip {
+): HoverTip | undefined {
+	if (tool === 'select') return undefined;
 	if (tool === 'eraser') {
 		return { center, outline: eraserRadius(eraser.size, unitsPerPixel) };
 	}

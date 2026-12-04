@@ -5,8 +5,12 @@ import type {
 	LiveEraser,
 	Point,
 } from '@handwriting/core';
+import {
+	createEditorStore,
+	createSelectionController,
+} from '@handwriting/core';
 import { describe, expect, it } from 'vitest';
-import { eraserTool } from './ink-tools';
+import { eraserTool, selectionTool } from './ink-tools';
 
 function sample(x: number, y: number): InkSample {
 	return { x, y, time: 0, pressure: 0.5 };
@@ -121,5 +125,53 @@ describe('eraserTool', () => {
 
 		tool.cancel();
 		expect(tool.outline()).toBeUndefined();
+	});
+});
+
+describe('selectionTool', () => {
+	function setup() {
+		const store = createEditorStore({ clock: { now: () => 0 } });
+		store.execute({
+			type: 'change-elements',
+			removed: [],
+			added: [
+				{
+					index: 0,
+					element: {
+						type: 'stroke',
+						id: 'line',
+						samples: [sample(100, 100), { ...sample(200, 100), time: 8 }],
+						style: { color: '#1f1f24', width: 2, opacity: 1, smoothing: 0 },
+					},
+				},
+			],
+		});
+		const selection = createSelectionController({ store });
+		const tool = selectionTool(selection, () => ({ shape: 'lasso' }));
+		return { selection, tool };
+	}
+
+	it('hits strokes within 8 screen points at the zoom of the gesture', () => {
+		const { selection, tool } = setup();
+
+		// 2 units per screen point: the tap reaches 16 units plus half the width.
+		tool.begin(sample(150, 116), 2);
+		tool.end();
+		expect([...selection.getSnapshot().ids]).toEqual(['line']);
+
+		tool.begin(sample(150, 116), 1);
+		tool.end();
+		expect(selection.getSnapshot().ids.size).toBe(0);
+	});
+
+	it('treats a wobble within 4 screen points as a tap', () => {
+		const { selection, tool } = setup();
+
+		tool.begin(sample(150, 100), 1);
+		tool.move([sample(153, 100)], []);
+		expect(selection.getLive()).toBeUndefined();
+		tool.move([sample(160, 100)], []);
+		expect(selection.getLive()).toBeDefined();
+		tool.cancel();
 	});
 });

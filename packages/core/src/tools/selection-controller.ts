@@ -1,0 +1,272 @@
+import type { EditorStore } from '../editor-store';
+import { boundsContainPoint, expandBounds } from '../geometry/bounds';
+import { simplifiedIndices } from '../geometry/simplify';
+import type { Bounds, Point } from '../geometry/types';
+import {
+	clampOffset,
+	deleteCommand,
+	moveCommand,
+	rectanglePolygon,
+	selectionBounds,
+	selectionExtent,
+	strokeAt,
+	strokesInside,
+} from '../select';
+
+/** How a drag outside the selection selects: along a free path or with a rectangle. */
+export type SelectionShape = 'lasso' | 'rectangle';
+
+export type SelectionGestureSettings = {
+	readonly shape: SelectionShape;
+	/**
+	 * How far from the ink a tap still hits a stroke, in document units. The
+	 * host converts a distance in screen points with the current zoom.
+	 */
+	readonly hitRadius: number;
+	/**
+	 * How far the pointer must move before a gesture counts as a drag, in
+	 * document units. Anything shorter is a tap, so a tap that wobbles slightly
+	 * neither moves the selection nor draws a tiny lasso.
+	 */
+	readonly dragThreshold: number;
+};
+
+/** What the live layer draws for a selection gesture in progress. */
+export type LiveSelection =
+	| { readonly kind: 'lasso'; readonly points: readonly Point[] }
+	| { readonly kind: 'rectangle'; readonly from: Point; readonly to: Point }
+	/** The selection follows the pointer; the document changes when it is dropped. */
+	| { readonly kind: 'move'; readonly offset: Point };
+
+export type SelectionSnapshot = {
+	/** Ids of the selected strokes. Every id exists in the current document. */
+	readonly ids: ReadonlySet<string>;
+};
+
+export type SelectionControllerOptions = {
+	readonly store: EditorStore;
+};
+
+/**
+ * Selects strokes and moves or deletes them.
+ *
+ * A gesture that starts inside the bounds of the selection and drags moves
+ * it; any other drag selects with a lasso or a rectangle; a tap selects the
+ * stroke under it, or nothing. While a move is in progress the document stays
+ * as it is and the live layer shows the selection at its offset. Dropping it
+ * changes the document with one command, so a move is one history entry and
+ * the frames in between create no strokes.
+ *
+ * The selection is not part of the document or the history. It is a set of
+ * ids: a moved stroke keeps its id, so it stays selected, and an id whose
+ * stroke disappears (by undo, redo or clear) leaves the selection.
+ */
+export type SelectionController = {
+	getSnapshot(): SelectionSnapshot;
+	/** Calls the listener after every change of the selection or the gesture. */
+	subscribe(listener: () => void): () => void;
+	/** Starts a gesture. An active gesture is ended first. */
+	begin(point: Point, settings: SelectionGestureSettings): void;
+	move(points: readonly Point[]): void;
+	/** Ends the gesture. Returns whether the document changed (by a move). */
+	end(): boolean;
+	/** Drops the gesture without changing the selection or the document. */
+	cancel(): void;
+	/** The gesture in progress as the live layer draws it, or `undefined`. */
+	getLive(): LiveSelection | undefined;
+	/** Whether a gesture is in progress, including a tap that has not lifted yet. */
+	isActive(): boolean;
+	selectAll(): boolean;
+	deselect(): boolean;
+	/** Deletes the selected strokes as one history entry. */
+	deleteSelected(): boolean;
+};
+
+/** Lasso points closer than this to the outline kept around them add nothing to the test. */
+const LASSO_TOLERANCE = 0.5;
+
+type Gesture = {
+	readonly start: Point;
+	readonly settings: SelectionGestureSettings;
+	/** Whether the gesture started inside the selection, so a drag moves it. */
+	readonly onSelection: boolean;
+	live: LiveSelection | undefined;
+	/** The lasso so far. It only grows, so the live layer gets the same array each time. */
+	readonly lasso: Point[];
+	/** What must stay on the canvas while moving, computed once when the drag starts. */
+	extent: Bounds | undefined;
+};
+
+function isUsable(point: Point): boolean {
+	return Number.isFinite(point.x) && Number.isFinite(point.y);
+}
+
+function sameIds(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+	if (a.size !== b.size) return false;
+	for (const id of a) if (!b.has(id)) return false;
+	return true;
+}
+
+export function createSelectionController(
+	options: SelectionControllerOptions,
+): SelectionController {
+	const { store } = options;
+	let snapshot: SelectionSnapshot = { ids: new Set() };
+	let gesture: Gesture | undefined;
+	const listeners = new Set<() => void>();
+
+	function notify(): void {
+		for (const listener of [...listeners]) listener();
+	}
+
+	function setIds(ids: ReadonlySet<string>): boolean {
+		if (sameIds(ids, snapshot.ids)) return false;
+		snapshot = { ids };
+		return true;
+	}
+
+	/** Ids of strokes that left the document leave the selection too. */
+	function prune(): void {
+		const { elements } = store.getSnapshot().document;
+		const existing = new Set(elements.map((element) => element.id));
+		const kept = new Set([...snapshot.ids].filter((id) => existing.has(id)));
+		if (setIds(kept)) notify();
+	}
+	// The store and this controller live as long as the editor; no unsubscribe needed.
+	store.subscribe(prune);
+
+	function finish(target: Gesture): boolean {
+		const { document } = store.getSnapshot();
+		const live = target.live;
+		if (live === undefined) {
+			const hit = strokeAt(document, target.start, target.settings.hitRadius);
+			setIds(new Set(hit === undefined ? [] : [hit.id]));
+			return false;
+		}
+		if (live.kind === 'move') {
+			return store.execute(moveCommand(document, snapshot.ids, live.offset));
+		}
+		const polygon =
+			live.kind === 'rectangle'
+				? rectanglePolygon(live.from, live.to)
+				: simplifiedIndices(live.points, LASSO_TOLERANCE).flatMap((index) => {
+						const point = live.points[index];
+						return point === undefined ? [] : [point];
+					});
+		setIds(new Set(strokesInside(document, polygon)));
+		return false;
+	}
+
+	function end(): boolean {
+		const current = gesture;
+		if (current === undefined) return false;
+		gesture = undefined;
+		const changed = finish(current);
+		notify();
+		return changed;
+	}
+
+	function dragged(current: Gesture, point: Point): LiveSelection {
+		const { start, settings } = current;
+		if (current.onSelection) {
+			if (current.live === undefined) {
+				current.extent = selectionExtent(
+					store.getSnapshot().document,
+					snapshot.ids,
+				);
+			}
+			const offset = clampOffset(current.extent, {
+				x: point.x - start.x,
+				y: point.y - start.y,
+			});
+			return { kind: 'move', offset };
+		}
+		if (settings.shape === 'rectangle') {
+			return { kind: 'rectangle', from: start, to: point };
+		}
+		current.lasso.push(point);
+		return { kind: 'lasso', points: current.lasso };
+	}
+
+	return {
+		getSnapshot: () => snapshot,
+
+		subscribe(listener) {
+			listeners.add(listener);
+			return () => {
+				listeners.delete(listener);
+			};
+		},
+
+		begin(point, settings) {
+			end();
+			if (!isUsable(point)) return;
+			const bounds = selectionBounds(
+				store.getSnapshot().document,
+				snapshot.ids,
+			);
+			const onSelection =
+				bounds !== undefined &&
+				boundsContainPoint(expandBounds(bounds, settings.hitRadius), point);
+			gesture = {
+				start: point,
+				settings,
+				onSelection,
+				live: undefined,
+				lasso: [point],
+				extent: undefined,
+			};
+			notify();
+		},
+
+		move(points) {
+			const current = gesture;
+			if (current === undefined) return;
+			let changed = false;
+			for (const point of points) {
+				if (!isUsable(point)) continue;
+				if (current.live === undefined) {
+					const distance = Math.hypot(
+						point.x - current.start.x,
+						point.y - current.start.y,
+					);
+					if (distance <= current.settings.dragThreshold) continue;
+				}
+				current.live = dragged(current, point);
+				changed = true;
+			}
+			if (changed) notify();
+		},
+
+		end,
+
+		cancel() {
+			if (gesture === undefined) return;
+			gesture = undefined;
+			notify();
+		},
+
+		getLive: () => gesture?.live,
+
+		isActive: () => gesture !== undefined,
+
+		selectAll() {
+			const { elements } = store.getSnapshot().document;
+			const changed = setIds(new Set(elements.map((element) => element.id)));
+			if (changed) notify();
+			return changed;
+		},
+
+		deselect() {
+			const changed = setIds(new Set());
+			if (changed) notify();
+			return changed;
+		},
+
+		deleteSelected() {
+			const { document } = store.getSnapshot();
+			// The store notifies `prune`, which empties the selection.
+			return store.execute(deleteCommand(document, snapshot.ids));
+		},
+	};
+}

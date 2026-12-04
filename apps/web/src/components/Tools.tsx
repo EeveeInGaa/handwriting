@@ -3,6 +3,7 @@ import type { PreferencesStore } from '../preferences-store';
 import { strings } from '../strings';
 import { EraserSettings } from './EraserSettings';
 import { PenSettings } from './PenSettings';
+import { SelectionSettings } from './SelectionSettings';
 
 type ToolsProps = {
 	readonly preferences: PreferencesStore;
@@ -18,6 +19,7 @@ export function Tools({ preferences, palette }: ToolsProps) {
 		>
 			<PenSettings preferences={preferences} palette={palette} />
 			<EraserSettings preferences={preferences} />
+			<SelectionSettings preferences={preferences} />
 		</fieldset>
 	);
 }

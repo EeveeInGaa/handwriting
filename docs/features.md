@@ -26,17 +26,17 @@ Scope, priority and status of every feature, with the details an implementation 
 
 ## Selection
 
-| Feature                            | Priority | Status  | Notes                                               |
-| ---------------------------------- | -------- | ------- | --------------------------------------------------- |
-| Tap to select a stroke             | Must     | Planned | Uses the same centerline as rendering and erasing.  |
-| Lasso selection                    | Must     | Planned |                                                     |
-| Rectangle selection                | Should   | Planned |                                                     |
-| Move and delete                    | Must     | Planned |                                                     |
-| Select all, deselect               | Should   | Planned | ⌘A / Ctrl+A selects all, Escape deselects.          |
-| Duplicate, copy and paste          | Should   | Planned | In-app clipboard only, no system clipboard.         |
-| Edit style of the selection        | Should   | Planned | Shows a "mixed" state when selected strokes differ. |
-| Rotate and scale with handles      | Should   | Planned |                                                     |
-| Mirror horizontally and vertically | Could    | Planned |                                                     |
+| Feature                            | Priority | Status  | Notes                                                                                                                                                  |
+| ---------------------------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tap to select a stroke             | Must     | Done    | Uses the same centerline as rendering and erasing. Hits within 8 screen points of the ink; a tap on empty paper deselects.                             |
+| Lasso selection                    | Must     | Done    | Selects every stroke that the lasso reaches: a stroke with any part inside it is selected whole, so everything caught moves together.                  |
+| Rectangle selection                | Should   | Done    | Same rule as the lasso. Lasso or rectangle is chosen in the selection panel.                                                                           |
+| Move and delete                    | Must     | Done    | Drag inside the selection to move it; it stops at the canvas edge. Delete or Backspace, or the delete button beside the canvas. Each is one undo step. |
+| Select all, deselect               | Should   | Done    | ⌘A / Ctrl+A selects all and picks the selection tool, Escape deselects. Picking another tool deselects too.                                            |
+| Duplicate, copy and paste          | Should   | Planned | In-app clipboard only, no system clipboard.                                                                                                            |
+| Edit style of the selection        | Should   | Planned | Shows a "mixed" state when selected strokes differ.                                                                                                    |
+| Rotate and scale with handles      | Should   | Planned |                                                                                                                                                        |
+| Mirror horizontally and vertically | Could    | Planned |                                                                                                                                                        |
 
 ## Canvas
 
@@ -51,21 +51,21 @@ Scope, priority and status of every feature, with the details an implementation 
 
 ## General
 
-| Feature                      | Priority | Status      | Notes                                                                                                                                                                                                   |
-| ---------------------------- | -------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Undo and redo                | Must     | Done        | One history entry per gesture. ⌘Z / ⇧⌘Z (Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y), two-finger tap to undo, three-finger tap to redo, anywhere in the app. Buttons on the right of the canvas.                   |
-| Clear canvas                 | Must     | Done        | Undoable. Shows a short "Cleared · Undo" hint. Does nothing on an empty canvas.                                                                                                                         |
-| Persist preferences          | Must     | Done        | Pen style and pen-only in `localStorage`, versioned and validated. Corrupt data falls back to the defaults.                                                                                             |
-| Desktop shortcuts            | Must     | In progress | Undo/redo, tool keys (for example P, E, S). Undo, redo, P (pen) and E (eraser) work; S comes with selection.                                                                                            |
-| Hold to erase temporarily    | Should   | Planned     | Holding a key switches to the eraser until it is released.                                                                                                                                              |
-| Hover preview                | Should   | Done        | Shows the brush tip (color, opacity, width) or eraser outline under a hovering pen or the mouse, in place of the system cursor. Pen hover needs a device that reports it (on iPad: Apple Pencil hover). |
-| Empty state                  | Should   | Planned     | Short hint on an empty canvas.                                                                                                                                                                          |
-| Left-handed mode             | Should   | Done        | Writing hand left or right in the pen panel. Tools, panels and hints move to the side of the free hand.                                                                                                 |
-| Suggest the writing hand     | Could    | Planned     | Offer to switch the writing hand when the pen's tilt suggests the other hand.                                                                                                                           |
-| Info panel / performance HUD | Should   | Planned     | Strokes, samples, document size, latency, FPS, live pressure and tilt, created and edited times.                                                                                                        |
-| Autosave document            | Could    | Planned     | Debounced, never during an active gesture, with a size limit.                                                                                                                                           |
-| Tablet eraser tip            | Could    | Planned     | The eraser end of a stylus switches to the eraser automatically.                                                                                                                                        |
-| Export SVG and PNG           | Could    | Planned     | Later. Built from the same path data as rendering.                                                                                                                                                      |
+| Feature                      | Priority | Status  | Notes                                                                                                                                                                                                   |
+| ---------------------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Undo and redo                | Must     | Done    | One history entry per gesture. ⌘Z / ⇧⌘Z (Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y), two-finger tap to undo, three-finger tap to redo, anywhere in the app. Buttons on the right of the canvas.                   |
+| Clear canvas                 | Must     | Done    | Undoable. Shows a short "Cleared · Undo" hint. Does nothing on an empty canvas.                                                                                                                         |
+| Persist preferences          | Must     | Done    | Pen style and pen-only in `localStorage`, versioned and validated. Corrupt data falls back to the defaults.                                                                                             |
+| Desktop shortcuts            | Must     | Done    | Undo/redo, P (pen), E (eraser), S (selection), ⌘A / Ctrl+A, Escape, Delete and Backspace.                                                                                                               |
+| Hold to erase temporarily    | Should   | Planned | Holding a key switches to the eraser until it is released.                                                                                                                                              |
+| Hover preview                | Should   | Done    | Shows the brush tip (color, opacity, width) or eraser outline under a hovering pen or the mouse, in place of the system cursor. Pen hover needs a device that reports it (on iPad: Apple Pencil hover). |
+| Empty state                  | Should   | Planned | Short hint on an empty canvas.                                                                                                                                                                          |
+| Left-handed mode             | Should   | Done    | Writing hand left or right in the pen panel. Tools, panels and hints move to the side of the free hand.                                                                                                 |
+| Suggest the writing hand     | Could    | Planned | Offer to switch the writing hand when the pen's tilt suggests the other hand.                                                                                                                           |
+| Info panel / performance HUD | Should   | Planned | Strokes, samples, document size, latency, FPS, live pressure and tilt, created and edited times.                                                                                                        |
+| Autosave document            | Could    | Planned | Debounced, never during an active gesture, with a size limit.                                                                                                                                           |
+| Tablet eraser tip            | Could    | Planned | The eraser end of a stylus switches to the eraser automatically.                                                                                                                                        |
+| Export SVG and PNG           | Could    | Planned | Later. Built from the same path data as rendering.                                                                                                                                                      |
 
 ## Platforms
 

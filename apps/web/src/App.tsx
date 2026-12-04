@@ -2,6 +2,7 @@ import type {
 	EditorStore,
 	EraserController,
 	PenController,
+	SelectionController,
 } from '@handwriting/core';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { ClearedHint } from './cleared-hint';
@@ -20,6 +21,7 @@ type AppProps = {
 	readonly store: EditorStore;
 	readonly pen: PenController;
 	readonly eraser: EraserController;
+	readonly selection: SelectionController;
 	readonly actions: EditorActions;
 	readonly hint: ClearedHint;
 	/** Two-finger taps anywhere undo, three-finger taps redo. */
@@ -41,6 +43,7 @@ export function App({
 	store,
 	pen,
 	eraser,
+	selection,
 	actions,
 	hint,
 	taps,
@@ -58,11 +61,18 @@ export function App({
 			attachShortcuts(
 				window,
 				(action) => {
-					if (action === 'pen' || action === 'eraser') {
+					if (action === 'pen' || action === 'eraser' || action === 'select') {
 						preferences.setTool(action);
-					} else {
-						actions[action]();
+						return;
 					}
+					// A selection belongs to the selection tool, so selecting
+					// everything picks it. A selection only exists with that tool,
+					// so when nothing changed, it is already active.
+					if (action === 'selectAll') {
+						if (actions.selectAll()) preferences.setTool('select');
+						return;
+					}
+					actions[action]();
 				},
 				apple,
 			),
@@ -94,6 +104,7 @@ export function App({
 					store={store}
 					pen={pen}
 					eraser={eraser}
+					selection={selection}
 					taps={taps}
 					preferences={preferences}
 				/>
@@ -101,6 +112,7 @@ export function App({
 			<div className="grid w-16 shrink-0 place-items-center">
 				<CanvasActions
 					store={store}
+					selection={selection}
 					actions={actions}
 					hint={hint}
 					hand={hand}

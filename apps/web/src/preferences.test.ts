@@ -21,6 +21,7 @@ const chosen: Preferences = {
 	tool: 'pen',
 	pen: { color: '#d03119', width: 14, opacity: 0.5, smoothing: 0.7 },
 	eraser: { mode: 'partial', size: 64 },
+	selection: { shape: 'rectangle' },
 	penOnly: 'off',
 	hand: 'left',
 };
@@ -66,6 +67,7 @@ describe('parsePreferences', () => {
 			version: 1,
 			pen: { color: '#123456', width: 5, opacity: 0.5, smoothing: '0.4' },
 			eraser: { mode: 'pixel', size: 32 },
+			selection: { shape: 'circle' },
 			penOnly: 'on',
 			hand: 'both',
 		});
@@ -74,6 +76,7 @@ describe('parsePreferences', () => {
 			tool: 'pen',
 			pen: { color: '#1f1f24', width: 4, opacity: 0.5, smoothing: 0.2 },
 			eraser: { mode: 'whole', size: 32 },
+			selection: { shape: 'lasso' },
 			penOnly: 'on',
 			hand: 'right',
 		});
@@ -93,6 +96,7 @@ describe('parsePreferences', () => {
 			version: 1,
 			pen: chosen.pen,
 			eraser: chosen.eraser,
+			selection: chosen.selection,
 			penOnly: 'off',
 		});
 
@@ -106,6 +110,7 @@ describe('parsePreferences', () => {
 		const text = JSON.stringify({
 			version: 1,
 			pen: chosen.pen,
+			selection: chosen.selection,
 			penOnly: 'off',
 			hand: 'left',
 		});
@@ -113,6 +118,21 @@ describe('parsePreferences', () => {
 		expect(parsePreferences(text, palette)).toEqual({
 			...chosen,
 			eraser: { mode: 'whole', size: 16 },
+		});
+	});
+
+	it('reads records written before the selection tool existed with the lasso', () => {
+		const text = JSON.stringify({
+			version: 1,
+			pen: chosen.pen,
+			eraser: chosen.eraser,
+			penOnly: 'off',
+			hand: 'left',
+		});
+
+		expect(parsePreferences(text, palette)).toEqual({
+			...chosen,
+			selection: { shape: 'lasso' },
 		});
 	});
 
@@ -128,6 +148,7 @@ describe('parsePreferences', () => {
 			version: 1,
 			pen: { ...chosen.pen, extra: true },
 			eraser: { ...chosen.eraser, extra: true },
+			selection: { ...chosen.selection, extra: true },
 			penOnly: 'off',
 			hand: 'left',
 			theme: 'dark',
@@ -138,11 +159,12 @@ describe('parsePreferences', () => {
 });
 
 describe('defaultPreferences', () => {
-	it('starts with the pen, the default eraser, pen-only on automatically and the right hand', () => {
+	it('starts with the pen, the default eraser, the lasso, pen-only on automatically and the right hand', () => {
 		expect(defaultPreferences(palette)).toEqual({
 			tool: 'pen',
 			pen: { color: '#1f1f24', width: 4, opacity: 1, smoothing: 0.2 },
 			eraser: { mode: 'whole', size: 16 },
+			selection: { shape: 'lasso' },
 			penOnly: 'auto',
 			hand: 'right',
 		});

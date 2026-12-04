@@ -1,6 +1,6 @@
-import type { EditorStore } from '@handwriting/core';
-import { Redo2, Trash2, Undo2 } from 'lucide-react';
-import { useRef } from 'react';
+import type { EditorStore, SelectionController } from '@handwriting/core';
+import { Delete, Redo2, Trash2, Undo2 } from 'lucide-react';
+import { useRef, useSyncExternalStore } from 'react';
 import type { ClearedHint as ClearedHintStore } from '../cleared-hint';
 import type { EditorActions } from '../editor-actions';
 import { useEditorState } from '../hooks/use-editor-state';
@@ -11,6 +11,7 @@ import { ClearedHint } from './ClearedHint';
 
 type CanvasActionsProps = {
 	readonly store: EditorStore;
+	readonly selection: SelectionController;
 	readonly actions: EditorActions;
 	readonly hint: ClearedHintStore;
 	/** The writing hand: the hint appears on the side of the other hand. */
@@ -24,9 +25,14 @@ const KEY_SHORTCUTS = {
 	other: { undo: 'Control+Z', redo: 'Control+Shift+Z Control+Y' },
 } as const;
 
-/** Undo, redo and clear, stacked on the right side of the canvas. */
+/**
+ * Undo, redo and clear, stacked on the side opposite the tools. While strokes
+ * are selected, a button to delete them joins them, and a status region
+ * announces how many are selected.
+ */
 export function CanvasActions({
 	store,
+	selection,
 	actions,
 	hint,
 	hand,
@@ -37,6 +43,10 @@ export function CanvasActions({
 	const empty = useEditorState(
 		store,
 		(state) => state.document.elements.length === 0,
+	);
+	const selected = useSyncExternalStore(
+		selection.subscribe,
+		() => selection.getSnapshot().ids.size,
 	);
 	const clearRef = useRef<HTMLButtonElement>(null);
 	const platform = apple ? 'apple' : 'other';
@@ -77,6 +87,18 @@ export function CanvasActions({
 				onPress={actions.clear}
 				disabled={empty}
 			/>
+			{selected > 0 && (
+				<ActionButton
+					label={strings.deleteSelection}
+					icon={Delete}
+					onPress={actions.deleteSelection}
+					shortcutLabel={strings.deleteKey}
+					keyShortcuts="Delete Backspace"
+				/>
+			)}
+			<div role="status" className="sr-only">
+				{strings.selectedAnnouncement(selected)}
+			</div>
 			{/* Right after the clear button in the tab order, wherever it is shown. */}
 			<ClearedHint hint={hint} hand={hand} onUndo={undoClear} />
 		</fieldset>

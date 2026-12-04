@@ -1,4 +1,4 @@
-import type { LiveStroke, Point, StrokeStyle } from '@handwriting/core';
+import type { LiveStroke, Point, Stroke, StrokeStyle } from '@handwriting/core';
 import { describe, expect, it } from 'vitest';
 import { createRecordingContext } from './fake-context';
 import { createLiveLayer } from './live-layer';
@@ -184,5 +184,66 @@ describe('createLiveLayer', () => {
 		layer.drawHover(undefined, '#1f1f24');
 
 		expect(tail.calls).toEqual([]);
+	});
+
+	it('draws moving strokes at their offset and clears them on the next frame', () => {
+		const { ink, layer } = setup();
+		const scratch = createRecordingContext();
+		const stroke: Stroke = {
+			type: 'stroke',
+			id: 'moved',
+			samples: [
+				{ x: 10, y: 10, time: 0, pressure: 0.5 },
+				{ x: 30, y: 10, time: 8, pressure: 0.5 },
+			],
+			style: { ...style, opacity: 1 },
+		};
+
+		layer.drawMoving(
+			[stroke],
+			{ x: 5, y: 7 },
+			{ context: scratch, image: {} as CanvasImageSource },
+		);
+		expect(ink.calls).toContain('setTransform(2,0,0,2,10,14)');
+		expect(ink.pointsDrawn()).toBeGreaterThan(1);
+
+		ink.calls.length = 0;
+		layer.draw(undefined);
+		expect(ink.calls).toContain('clearRect(0,0,200,200)');
+	});
+
+	it('draws a selection frame dashed and leaves later outlines solid', () => {
+		const { tail, layer } = setup();
+
+		layer.drawSelection(
+			{ kind: 'box', bounds: { minX: 10, minY: 20, maxX: 30, maxY: 40 } },
+			'#000000',
+		);
+
+		expect(tail.calls).toContain('moveTo(10,20)');
+		expect(tail.calls).toContain('lineTo(30,40)');
+		expect(tail.calls.filter((call) => call.startsWith('setLineDash'))).toEqual(
+			['setLineDash(6,4)', 'setLineDash()'],
+		);
+	});
+
+	it('closes a lasso back to its start', () => {
+		const { tail, layer } = setup();
+
+		layer.drawSelection(
+			{
+				kind: 'path',
+				points: [
+					{ x: 1, y: 1 },
+					{ x: 9, y: 1 },
+					{ x: 9, y: 9 },
+				],
+			},
+			'#000000',
+		);
+
+		expect(tail.calls.filter((call) => call.startsWith('lineTo')).at(-1)).toBe(
+			'lineTo(1,1)',
+		);
 	});
 });

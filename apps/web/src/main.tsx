@@ -3,6 +3,7 @@ import {
 	createEditorStore,
 	createEraserController,
 	createPenController,
+	createSelectionController,
 } from '@handwriting/core';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -52,9 +53,12 @@ const timers: Timers = {
 const store = createEditorStore({ clock: { now: () => Date.now() } });
 const pen = createPenController({ store, nextId });
 const eraser = createEraserController({ store, nextId });
-/** Whether a stroke or an erasing movement is in progress. */
+const selection = createSelectionController({ store });
+/** Whether a stroke, an erasing movement or a selection gesture is in progress. */
 const busy = (): boolean =>
-	pen.getLive() !== undefined || eraser.getLive() !== undefined;
+	pen.getLive() !== undefined ||
+	eraser.getLive() !== undefined ||
+	selection.isActive();
 const hint = createClearedHint({ store, timers });
 const palette = readPalette(readToken);
 const storage = browserStorage();
@@ -64,7 +68,17 @@ const preferences = createPreferencesStore({
 	busy,
 	timers,
 });
-const actions = createEditorActions({ store, busy, onCleared: hint.show });
+const actions = createEditorActions({
+	store,
+	selection,
+	busy,
+	onCleared: hint.show,
+});
+// The selection belongs to the selection tool: picking another tool drops it,
+// so its frame never shows next to a pen tip.
+preferences.subscribe(() => {
+	if (preferences.getSnapshot().tool !== 'select') selection.deselect();
+});
 const apple = isApplePlatform(navigator.platform);
 const taps = createFingerTapDetector();
 
@@ -79,6 +93,7 @@ createRoot(container).render(
 			store={store}
 			pen={pen}
 			eraser={eraser}
+			selection={selection}
 			actions={actions}
 			hint={hint}
 			taps={taps}

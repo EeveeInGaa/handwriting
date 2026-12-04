@@ -1,6 +1,7 @@
 import type { StrokeStyle } from '@handwriting/core';
 import type { EraserPreferences } from './eraser-presets';
 import type { Hand, PenOnlyMode, Preferences, Tool } from './preferences';
+import type { SelectionPreferences } from './selection-presets';
 import type { Timers } from './timers';
 
 /**
@@ -15,6 +16,8 @@ export type PreferencesStore = {
 	setPen(change: Partial<StrokeStyle>): void;
 	/** Changes the eraser for the next gesture. */
 	setEraser(change: Partial<EraserPreferences>): void;
+	/** Changes how the next selection gesture selects. */
+	setSelection(change: Partial<SelectionPreferences>): void;
 	/** Switches the tool for the next gesture. A gesture in progress keeps its tool. */
 	setTool(tool: Tool): void;
 	setPenOnly(mode: PenOnlyMode): void;
@@ -98,6 +101,12 @@ export function createPreferencesStore(
 				return;
 			}
 			update({ ...snapshot, eraser });
+		},
+
+		setSelection(change) {
+			const selection = { ...snapshot.selection, ...change };
+			if (selection.shape === snapshot.selection.shape) return;
+			update({ ...snapshot, selection });
 		},
 
 		setTool(tool) {

@@ -33,6 +33,9 @@ export function createRecordingContext(): RecordingContext {
 		fillRect: record('fillRect'),
 		lineTo: record('lineTo'),
 		moveTo: record('moveTo'),
+		setLineDash: (segments: number[]) => {
+			calls.push(`setLineDash(${segments.join(',')})`);
+		},
 		setTransform: record('setTransform'),
 		stroke: record('stroke'),
 		fillStyle: '',

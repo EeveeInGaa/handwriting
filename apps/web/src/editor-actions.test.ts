@@ -1,5 +1,9 @@
 import type { InkSample, StrokeStyle } from '@handwriting/core';
-import { createEditorStore, createPenController } from '@handwriting/core';
+import {
+	createEditorStore,
+	createPenController,
+	createSelectionController,
+} from '@handwriting/core';
 import { describe, expect, it, vi } from 'vitest';
 import { createEditorActions } from './editor-actions';
 
@@ -18,10 +22,12 @@ function setup() {
 	let id = 0;
 	const store = createEditorStore({ clock: { now: () => 1000 } });
 	const pen = createPenController({ store, nextId: () => `id-${++id}` });
+	const selection = createSelectionController({ store });
 	const onCleared = vi.fn();
 	const actions = createEditorActions({
 		store,
-		busy: () => pen.getLive() !== undefined,
+		selection,
+		busy: () => pen.getLive() !== undefined || selection.isActive(),
 		onCleared,
 	});
 
@@ -31,7 +37,7 @@ function setup() {
 		pen.end();
 	}
 
-	return { store, pen, actions, onCleared, drawStroke };
+	return { store, pen, selection, actions, onCleared, drawStroke };
 }
 
 describe('createEditorActions', () => {
@@ -86,5 +92,36 @@ describe('createEditorActions', () => {
 		expect(store.getSnapshot().document.elements).toHaveLength(2);
 		expect(actions.undo()).toBe(true);
 		expect(store.getSnapshot().document.elements).toHaveLength(1);
+	});
+
+	it('selects all, deletes the selection as one undo step and deselects', () => {
+		const { store, selection, actions, drawStroke } = setup();
+		drawStroke();
+		drawStroke();
+
+		expect(actions.selectAll()).toBe(true);
+		expect(selection.getSnapshot().ids.size).toBe(2);
+		expect(actions.deleteSelection()).toBe(true);
+		expect(store.getSnapshot().document.elements).toHaveLength(0);
+		expect(actions.undo()).toBe(true);
+		expect(store.getSnapshot().document.elements).toHaveLength(2);
+
+		actions.selectAll();
+		expect(actions.deselect()).toBe(true);
+		expect(actions.deleteSelection()).toBe(false);
+	});
+
+	it('leaves the selection alone while a selection gesture is in progress', () => {
+		const { selection, actions, drawStroke } = setup();
+		drawStroke();
+		selection.begin(
+			{ x: 150, y: 100 },
+			{ shape: 'lasso', hitRadius: 8, dragThreshold: 4 },
+		);
+
+		expect(actions.selectAll()).toBe(false);
+		expect(actions.deleteSelection()).toBe(false);
+		selection.end();
+		expect(actions.deleteSelection()).toBe(true);
 	});
 });
