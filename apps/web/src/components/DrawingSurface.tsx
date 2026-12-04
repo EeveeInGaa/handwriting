@@ -96,7 +96,7 @@ function mountSurface(
 
 	function drawLive(): void {
 		const stroke = pen.getLive();
-		const outline = eraser.getLive();
+		const outline = tools.eraser.outline();
 		const tip =
 			stroke === undefined && outline === undefined ? currentTip() : undefined;
 		if (stroke !== undefined) live.style.opacity = String(stroke.style.opacity);

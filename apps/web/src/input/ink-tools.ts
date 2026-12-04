@@ -1,6 +1,7 @@
 import type {
 	EraserController,
 	InkSample,
+	LiveEraser,
 	PenController,
 	Point,
 	StrokeStyle,
@@ -35,6 +36,16 @@ export type FramedInkTool = InkTool & {
 	flush(): void;
 };
 
+/** The eraser tool, which also tells the live layer where to draw its outline. */
+export type EraserTool = FramedInkTool & {
+	/**
+	 * The outline to draw, or `undefined` outside a gesture. It sits on the
+	 * newest predicted point when the device predicts one, like the tip of a
+	 * live stroke, so it keeps up with a fast pen.
+	 */
+	outline(): LiveEraser | undefined;
+};
+
 /**
  * The eraser with its settings, read when a gesture begins.
  *
@@ -45,8 +56,10 @@ export type FramedInkTool = InkTool & {
 export function eraserTool(
 	eraser: EraserController,
 	settings: () => EraserPreferences,
-): FramedInkTool {
+): EraserTool {
 	let queued: Point[] = [];
+	/** Where the pen is expected next. Only shown, never erased: it is a guess. */
+	let predicted: Point | undefined;
 
 	function flush(): void {
 		if (queued.length === 0) return;
@@ -58,20 +71,30 @@ export function eraserTool(
 	return {
 		begin(sample, unitsPerPixel) {
 			queued = [];
+			predicted = undefined;
 			const { mode, size } = settings();
 			eraser.begin(sample, { mode, radius: eraserRadius(size, unitsPerPixel) });
 		},
-		move(samples) {
+		move(samples, guesses) {
 			for (const { x, y } of samples) queued.push({ x, y });
+			const guess = guesses.at(-1);
+			predicted = guess === undefined ? undefined : { x: guess.x, y: guess.y };
 		},
 		end() {
 			flush();
+			predicted = undefined;
 			eraser.end();
 		},
 		cancel() {
 			queued = [];
+			predicted = undefined;
 			eraser.cancel();
 		},
 		flush,
+		outline() {
+			const live = eraser.getLive();
+			if (live === undefined || predicted === undefined) return live;
+			return { center: predicted, radius: live.radius };
+		},
 	};
 }

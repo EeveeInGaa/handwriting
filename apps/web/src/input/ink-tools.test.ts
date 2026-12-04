@@ -2,6 +2,7 @@ import type {
 	EraserController,
 	EraserSettings,
 	InkSample,
+	LiveEraser,
 	Point,
 } from '@handwriting/core';
 import { describe, expect, it } from 'vitest';
@@ -15,13 +16,19 @@ function recordingEraser() {
 	const calls: string[] = [];
 	const moves: (readonly Point[])[] = [];
 	let settings: EraserSettings | undefined;
+	let live: LiveEraser | undefined;
 	const eraser: EraserController = {
-		begin(_point, next) {
+		begin(point, next) {
 			settings = next;
+			live = { center: point, radius: next.radius };
 			calls.push('begin');
 		},
 		move(points) {
 			moves.push(points);
+			const last = points.at(-1);
+			if (live !== undefined && last !== undefined) {
+				live = { center: last, radius: live.radius };
+			}
 			calls.push('move');
 		},
 		end() {
@@ -29,10 +36,11 @@ function recordingEraser() {
 			return true;
 		},
 		cancel() {
+			live = undefined;
 			calls.push('cancel');
 			return true;
 		},
-		getLive: () => undefined,
+		getLive: () => live,
 	};
 	return { eraser, calls, moves, settings: () => settings };
 }
@@ -91,5 +99,27 @@ describe('eraserTool', () => {
 		other.cancel();
 		other.flush();
 		expect(cancelled.calls).toEqual(['begin', 'cancel']);
+	});
+
+	it('draws the outline at the predicted point but erases only real points', () => {
+		const recording = recordingEraser();
+		const tool = eraserTool(recording.eraser, () => ({
+			mode: 'whole',
+			size: 8,
+		}));
+		tool.begin(sample(0, 0), 1);
+
+		tool.move([sample(1, 0)], [sample(2, 0), sample(3, 0)]);
+		tool.flush();
+		expect(tool.outline()).toEqual({ center: { x: 3, y: 0 }, radius: 4 });
+		expect(recording.moves).toEqual([[{ x: 1, y: 0 }]]);
+
+		// Without a prediction the outline sits on the last real point.
+		tool.move([sample(4, 0)], []);
+		tool.flush();
+		expect(tool.outline()).toEqual({ center: { x: 4, y: 0 }, radius: 4 });
+
+		tool.cancel();
+		expect(tool.outline()).toBeUndefined();
 	});
 });
