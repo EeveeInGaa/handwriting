@@ -42,7 +42,45 @@ export const STRAIGHT_LINE = {
 	stillRadius: 4,
 	/** How far apart start and end must be, so a dot never becomes a line. */
 	minLength: 16,
+	/** How close to a multiple of 45° a line snaps onto it: 4°, in radians. */
+	angleSnap: (4 * Math.PI) / 180,
 } as const;
+
+const EIGHTH_TURN = Math.PI / 4;
+const DIAGONAL = Math.SQRT1_2;
+/** The eight snap directions, exact, so a level line keeps exactly the start's y. */
+const SNAP_DIRECTIONS: readonly Point[] = [
+	{ x: 1, y: 0 },
+	{ x: DIAGONAL, y: DIAGONAL },
+	{ x: 0, y: 1 },
+	{ x: -DIAGONAL, y: DIAGONAL },
+	{ x: -1, y: 0 },
+	{ x: -DIAGONAL, y: -DIAGONAL },
+	{ x: 0, y: -1 },
+	{ x: DIAGONAL, y: -DIAGONAL },
+];
+
+/**
+ * The end of a straight line, turned around its start onto the nearest
+ * multiple of 45° when it is within `angleSnap` of it. The length stays, so
+ * the end stays as far from the start as the pen is.
+ */
+export function snapLineEnd(start: Point, end: Point): Point {
+	const dx = end.x - start.x;
+	const dy = end.y - start.y;
+	const angle = Math.atan2(dy, dx);
+	const steps = Math.round(angle / EIGHTH_TURN);
+	if (Math.abs(angle - steps * EIGHTH_TURN) > STRAIGHT_LINE.angleSnap) {
+		return { x: end.x, y: end.y };
+	}
+	// atan2 returns -π to π, so `steps` runs from -4 to 4.
+	const direction = SNAP_DIRECTIONS[(steps + 8) % 8] ?? { x: 1, y: 0 };
+	const length = Math.hypot(dx, dy);
+	return {
+		x: start.x + direction.x * length,
+		y: start.y + direction.y * length,
+	};
+}
 
 /**
  * Turns the samples of one pen gesture into strokes.
@@ -151,15 +189,18 @@ export function createPenController(
 		for (const listener of [...listeners]) listener();
 	}
 
-	/** The raw samples that make up the stroke: just both ends once it is straight. */
+	/**
+	 * The raw samples that make up the stroke: once it is straight, just both
+	 * ends, the last one moved onto the snapped angle as shown live.
+	 */
 	function strokeSamples(stroke: ActiveStroke): readonly InkSample[] {
 		if (!stroke.straight) return stroke.samples;
 		const first = stroke.samples[0];
 		const last = stroke.samples.at(-1);
 		// A hold straightens only a stroke whose ends lie apart, so both exist.
-		return first === undefined || last === undefined
-			? stroke.samples
-			: [first, last];
+		if (first === undefined || last === undefined) return stroke.samples;
+		const { x, y } = snapLineEnd(first, last);
+		return [first, x === last.x && y === last.y ? last : { ...last, x, y }];
 	}
 
 	function end(): boolean {
@@ -262,7 +303,8 @@ const NO_POINTS: readonly Point[] = [];
 /**
  * A straight stroke has nothing frozen: its end follows the pen. Another
  * frozen array tells the live layer to clear the curve it has drawn so far.
- * The end sits on the newest predicted point, like the tip of a curved stroke.
+ * The end sits on the newest predicted point, like the tip of a curved stroke,
+ * snapped to the angle as it will be committed.
  */
 function straightLive(stroke: ActiveStroke): LiveStroke {
 	const [first] = stroke.samples;
@@ -270,9 +312,6 @@ function straightLive(stroke: ActiveStroke): LiveStroke {
 	const tail =
 		first === undefined || end === undefined
 			? NO_POINTS
-			: [
-					{ x: first.x, y: first.y },
-					{ x: end.x, y: end.y },
-				];
+			: [{ x: first.x, y: first.y }, snapLineEnd(first, end)];
 	return { style: stroke.style, frozen: NO_POINTS, tail };
 }

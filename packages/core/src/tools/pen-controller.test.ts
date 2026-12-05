@@ -13,7 +13,11 @@ import type { InkSample, Stroke } from '../model';
 import { CANVAS_SIZE } from '../model';
 import { validateDocument } from '../validate';
 import type { LiveStroke } from './pen-controller';
-import { createPenController, STRAIGHT_LINE } from './pen-controller';
+import {
+	createPenController,
+	STRAIGHT_LINE,
+	snapLineEnd,
+} from './pen-controller';
 
 /** Event timestamps do not start at zero; the controller makes them relative. */
 const T0 = 50_000;
@@ -440,6 +444,38 @@ describe('createPenController', () => {
 			]);
 		});
 
+		it('snaps a nearly level line onto the level, live and committed', () => {
+			const { pen, timers, elements } = setup();
+
+			// 3° below the level: 10 units of rise over 190.
+			draw(pen, [
+				sample(100, 300, 0),
+				sample(200, 340, 100),
+				sample(290, 310, 200),
+			]);
+			timers.advance(holdDelay);
+
+			const end = pen.getLive()?.tail.at(-1);
+			expect(end?.y).toBe(300);
+			expect(end?.x).toBeCloseTo(100 + Math.hypot(190, 10), 9);
+			pen.end();
+			expect(elements()[0]?.samples.at(-1)).toMatchObject({
+				y: 300,
+				time: 200,
+				pressure: 0.5,
+			});
+		});
+
+		it('leaves a line beyond the snap angle as drawn', () => {
+			const { pen, timers, elements } = setup();
+
+			draw(pen, [sample(100, 300, 0), sample(300, 330, 100)]);
+			timers.advance(holdDelay);
+			pen.end();
+
+			expect(elements()[0]?.samples.at(-1)).toMatchObject({ x: 300, y: 330 });
+		});
+
 		it('stops calling a listener after it unsubscribes', () => {
 			const { pen, timers } = setup();
 			const changes: number[] = [];
@@ -452,5 +488,34 @@ describe('createPenController', () => {
 			expect(changes).toEqual([]);
 			expect(pen.getLive()?.tail).toHaveLength(2);
 		});
+	});
+});
+
+describe('snapLineEnd', () => {
+	const start = { x: 500, y: 500 };
+	const degrees = (d: number) => (d * Math.PI) / 180;
+	const at = (angle: number, length = 100) => ({
+		x: start.x + Math.cos(degrees(angle)) * length,
+		y: start.y + Math.sin(degrees(angle)) * length,
+	});
+
+	it('snaps onto every multiple of 45° within 4° and keeps the length', () => {
+		for (const target of [0, 45, 90, 135, 180, -135, -90, -45]) {
+			const snapped = snapLineEnd(start, at(target + 3.9));
+			const expected = at(target);
+			expect(snapped.x).toBeCloseTo(expected.x, 9);
+			expect(snapped.y).toBeCloseTo(expected.y, 9);
+		}
+	});
+
+	it('keeps vertical and level lines exactly on the axis', () => {
+		expect(snapLineEnd(start, at(92))).toMatchObject({ x: 500 });
+		expect(snapLineEnd(start, at(-178))).toMatchObject({ y: 500 });
+	});
+
+	it('leaves angles farther than 4° from a multiple of 45° alone', () => {
+		const end = at(22.5);
+		expect(snapLineEnd(start, at(4.1))).toEqual(at(4.1));
+		expect(snapLineEnd(start, end)).toEqual(end);
 	});
 });
