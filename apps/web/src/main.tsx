@@ -13,6 +13,7 @@ import { createClearedHint } from './cleared-hint';
 import { createEditorActions } from './editor-actions';
 import { createFingerTapDetector } from './input/finger-taps';
 import { isApplePlatform } from './input/shortcuts';
+import { readPaperPalette } from './paper-presets';
 import { readPalette } from './pen-presets';
 import { loadPreferences, savePreferences } from './preferences';
 import { createPreferencesStore } from './preferences-store';
@@ -61,6 +62,7 @@ const busy = (): boolean =>
 	selection.isActive();
 const hint = createClearedHint({ store, timers });
 const palette = readPalette(readToken);
+const paperPalette = readPaperPalette(readToken);
 const storage = browserStorage();
 const preferences = createPreferencesStore({
 	initial: loadPreferences(storage, palette),
@@ -99,6 +101,7 @@ createRoot(container).render(
 			taps={taps}
 			preferences={preferences}
 			palette={palette}
+			paperPalette={paperPalette}
 			apple={apple}
 		/>
 	</StrictMode>,

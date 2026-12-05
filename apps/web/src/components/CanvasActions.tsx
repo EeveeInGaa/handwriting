@@ -4,16 +4,19 @@ import { useRef, useSyncExternalStore } from 'react';
 import type { ClearedHint as ClearedHintStore } from '../cleared-hint';
 import type { EditorActions } from '../editor-actions';
 import { useEditorState } from '../hooks/use-editor-state';
+import type { PaperPalette } from '../paper-presets';
 import type { Hand } from '../preferences';
 import { strings } from '../strings';
 import { ActionButton } from './ActionButton';
 import { ClearedHint } from './ClearedHint';
+import { PaperSettings } from './PaperSettings';
 
 type CanvasActionsProps = {
 	readonly store: EditorStore;
 	readonly selection: SelectionController;
 	readonly actions: EditorActions;
 	readonly hint: ClearedHintStore;
+	readonly paperPalette: PaperPalette;
 	/** The writing hand: the hint appears on the side of the other hand. */
 	readonly hand: Hand;
 	/** Whether the platform uses ⌘ for shortcuts. */
@@ -26,7 +29,8 @@ const KEY_SHORTCUTS = {
 } as const;
 
 /**
- * Undo, redo and clear, stacked on the side opposite the tools. While strokes
+ * The paper of the page, undo, redo and clear, stacked on the side opposite
+ * the tools. While strokes
  * are selected, a button to delete them joins them, and a status region
  * announces how many are selected.
  */
@@ -35,6 +39,7 @@ export function CanvasActions({
 	selection,
 	actions,
 	hint,
+	paperPalette,
 	hand,
 	apple,
 }: CanvasActionsProps) {
@@ -64,6 +69,12 @@ export function CanvasActions({
 			aria-label={strings.canvasActions}
 			className="flex flex-col gap-1 rounded-full bg-paper p-1 shadow-sm ring-1 ring-edge"
 		>
+			<PaperSettings
+				store={store}
+				actions={actions}
+				palette={paperPalette}
+				hand={hand}
+			/>
 			<ActionButton
 				label={strings.undo}
 				icon={Undo2}

@@ -20,7 +20,7 @@ function serialized(document: Parameters<typeof serializeDocument>[0]): string {
 describe('serializeDocument', () => {
 	it('writes compact JSON', () => {
 		expect(serialized(createDocument(fixedClock(5)))).toBe(
-			'{"version":1,"createdAt":5,"updatedAt":5,"elements":[]}',
+			'{"version":1,"createdAt":5,"updatedAt":5,"paper":{"pattern":"blank"},"elements":[]}',
 		);
 	});
 

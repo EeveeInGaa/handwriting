@@ -2,11 +2,9 @@ import type { Bounds, InkDocument, Stroke } from '@handwriting/core';
 import { getCenterline, getStrokeBounds } from '@handwriting/core';
 import type { Context2D } from './context';
 import type { LayerView } from './layer-view';
+import type { PaperStyle } from './paper';
+import { drawPaper } from './paper';
 import { drawPolyline } from './polyline';
-
-export type StaticLayerColors = {
-	readonly paper: string;
-};
 
 /**
  * A second buffer of the same size as the static layer. A translucent stroke
@@ -104,21 +102,19 @@ export function drawStrokes(
 }
 
 /**
- * Draws the paper and every committed stroke. Called only when the document or
- * the view changes, never per pointer event. Opacity applies to a whole stroke
- * at once, so its overlapping segments do not darken. The layer covers exactly
- * the canvas, so ink beyond the edge is cut off by the layer.
+ * Draws the paper with its pattern and every committed stroke. Called only
+ * when the document or the view changes, never per pointer event. Opacity
+ * applies to a whole stroke at once, so its overlapping segments do not
+ * darken. The layer covers exactly the canvas, so ink beyond the edge is cut
+ * off by the layer.
  */
 export function drawStaticLayer(
 	context: Context2D,
 	scratch: ScratchLayer,
 	view: LayerView,
 	document: InkDocument,
-	colors: StaticLayerColors,
+	paper: PaperStyle,
 ): void {
-	context.setTransform(1, 0, 0, 1, 0, 0);
-	context.globalAlpha = 1;
-	context.fillStyle = colors.paper;
-	context.fillRect(0, 0, view.size, view.size);
+	drawPaper(context, view, paper);
 	drawStrokes(context, scratch, view, document.elements);
 }

@@ -1,5 +1,5 @@
 import { getCenterline } from './centerline';
-import type { Command } from './commands';
+import type { ElementsCommand } from './commands';
 import { replaceElementsCommand } from './commands';
 import { lineTouched } from './erase';
 import {
@@ -159,7 +159,7 @@ export function moveCommand(
 	document: InkDocument,
 	ids: ReadonlySet<string>,
 	offset: Point,
-): Command {
+): ElementsCommand {
 	const replacements = new Map<string, readonly DocumentElement[]>();
 	if (offset.x !== 0 || offset.y !== 0) {
 		for (const element of selectedStrokes(document, ids)) {
@@ -173,7 +173,7 @@ export function moveCommand(
 export function deleteCommand(
 	document: InkDocument,
 	ids: ReadonlySet<string>,
-): Command {
+): ElementsCommand {
 	const replacements = new Map<string, readonly DocumentElement[]>();
 	for (const element of selectedStrokes(document, ids)) {
 		replacements.set(element.id, []);

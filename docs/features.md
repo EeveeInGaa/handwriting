@@ -41,14 +41,14 @@ Scope, priority and status of every feature, with the details an implementation 
 
 ## Canvas
 
-| Feature           | Priority | Status  | Notes                                                                                                                                                                                                           |
-| ----------------- | -------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Square canvas     | Must     | Done    | Fixed logical size, centered in the viewport, scaled to fit.                                                                                                                                                    |
-| Exact clipping    | Must     | Done    | Strokes cannot leave the canvas.                                                                                                                                                                                |
-| Palm rejection    | Must     | Done    | One active ink pointer at a time. Pen beats touch. Pen-only drawing turns on after the first pen stroke and can be switched off in the pen panel. The switch appears only on devices where a pen has been used. |
-| Paper backgrounds | Should   | Planned | Blank, lines, square grid, dot grid. Adjustable paper color.                                                                                                                                                    |
-| Zoom and pan      | Should   | Planned | Pinch, ⌘/Ctrl + scroll, and a "fit" button.                                                                                                                                                                     |
-| Snap to grid      | Could    | Planned | Only for straight-line endpoints and for moving a selection. Comes after paper backgrounds, so the grid it snaps to is visible.                                                                                 |
+| Feature           | Priority | Status  | Notes                                                                                                                                                                                                                                                  |
+| ----------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Square canvas     | Must     | Done    | Fixed logical size, centered in the viewport, scaled to fit.                                                                                                                                                                                           |
+| Exact clipping    | Must     | Done    | Strokes cannot leave the canvas.                                                                                                                                                                                                                       |
+| Palm rejection    | Must     | Done    | One active ink pointer at a time. Pen beats touch. Pen-only drawing turns on after the first pen stroke and can be switched off in the pen panel. The switch appears only on devices where a pen has been used.                                        |
+| Paper backgrounds | Should   | Done    | Blank, lines, square grid or dot grid, 32 units apart, and five light paper colors (ivory, white, cream, gray, blue) in the paper panel beside the canvas actions. The paper belongs to the page: each change is one undo step, and clearing keeps it. |
+| Zoom and pan      | Should   | Planned | Pinch, ⌘/Ctrl + scroll, and a "fit" button.                                                                                                                                                                                                            |
+| Snap to grid      | Could    | Planned | Only for straight-line endpoints and for moving a selection, onto the 32-unit grid the paper shows.                                                                                                                                                    |
 
 ## General
 

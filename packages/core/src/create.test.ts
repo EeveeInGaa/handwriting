@@ -12,6 +12,7 @@ describe('createDocument', () => {
 			version: SCHEMA_VERSION,
 			createdAt: 1234,
 			updatedAt: 1234,
+			paper: { pattern: 'blank' },
 			elements: [],
 		});
 	});

@@ -1,4 +1,4 @@
-import type { DocumentElement, InkDocument } from './model';
+import type { DocumentElement, InkDocument, Paper } from './model';
 
 /** An element together with its position in the element list. */
 export type PositionedElement = {
@@ -19,14 +19,30 @@ export type PositionedElement = {
  * The elements are kept as objects, never copied. Redo therefore restores the
  * same objects with the same ids, and caches keyed by element identity stay valid.
  */
-export type Command = {
+export type ElementsCommand = {
 	readonly type: 'change-elements';
 	readonly removed: readonly PositionedElement[];
 	readonly added: readonly PositionedElement[];
 };
 
+/** Changes the paper of the page. It holds both values, so reverting needs no lookup. */
+export type PaperCommand = {
+	readonly type: 'change-paper';
+	readonly before: Paper;
+	readonly after: Paper;
+};
+
+export type Command = ElementsCommand | PaperCommand;
+
+function samePaper(a: Paper, b: Paper): boolean {
+	return a.pattern === b.pattern && a.color === b.color;
+}
+
 /** A command that changes nothing. Such commands never become history entries. */
 export function isEmptyCommand(command: Command): boolean {
+	if (command.type === 'change-paper') {
+		return samePaper(command.before, command.after);
+	}
 	return command.removed.length === 0 && command.added.length === 0;
 }
 
@@ -66,6 +82,9 @@ export function applyCommand(
 	document: InkDocument,
 	command: Command,
 ): InkDocument {
+	if (command.type === 'change-paper') {
+		return { ...document, paper: command.after };
+	}
 	const elements = withEntries(
 		withoutEntries(document.elements, command.removed),
 		command.added,
@@ -78,6 +97,9 @@ export function revertCommand(
 	document: InkDocument,
 	command: Command,
 ): InkDocument {
+	if (command.type === 'change-paper') {
+		return { ...document, paper: command.before };
+	}
 	const elements = withEntries(
 		withoutEntries(document.elements, command.added),
 		command.removed,
@@ -92,7 +114,7 @@ export function revertCommand(
 export function addElementsCommand(
 	document: InkDocument,
 	elements: readonly DocumentElement[],
-): Command {
+): ElementsCommand {
 	const start = document.elements.length;
 	return {
 		type: 'change-elements',
@@ -112,7 +134,7 @@ export function addElementsCommand(
 export function replaceElementsCommand(
 	document: InkDocument,
 	replacements: ReadonlyMap<string, readonly DocumentElement[]>,
-): Command {
+): ElementsCommand {
 	const removed: PositionedElement[] = [];
 	const added: PositionedElement[] = [];
 	let position = 0;
@@ -140,7 +162,10 @@ export function replaceElementsCommand(
  * replaced again, such as a fragment cut a second time, is not in either
  * document and so does not stay in the history.
  */
-export function diffCommand(before: InkDocument, after: InkDocument): Command {
+export function diffCommand(
+	before: InkDocument,
+	after: InkDocument,
+): ElementsCommand {
 	const kept = new Set<DocumentElement>(after.elements);
 	const old = new Set<DocumentElement>(before.elements);
 	const removed: PositionedElement[] = [];
@@ -154,11 +179,22 @@ export function diffCommand(before: InkDocument, after: InkDocument): Command {
 	return { type: 'change-elements', removed, added };
 }
 
-/** Removes every element. On an empty document the command is empty. */
-export function clearCommand(document: InkDocument): Command {
+/**
+ * Removes every element. The paper stays, as the lines of a notebook page stay
+ * when it is erased. On an empty document the command is empty.
+ */
+export function clearCommand(document: InkDocument): ElementsCommand {
 	return {
 		type: 'change-elements',
 		removed: document.elements.map((element, index) => ({ index, element })),
 		added: [],
 	};
+}
+
+/** Gives the page another paper. Choosing the paper it already has is an empty command. */
+export function paperCommand(
+	document: InkDocument,
+	paper: Paper,
+): PaperCommand {
+	return { type: 'change-paper', before: document.paper, after: paper };
 }

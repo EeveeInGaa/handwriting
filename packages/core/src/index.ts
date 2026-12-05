@@ -1,11 +1,16 @@
 export { getCenterline } from './centerline';
-export type { Command, PositionedElement } from './commands';
+export type {
+	Command,
+	ElementsCommand,
+	PaperCommand,
+	PositionedElement,
+} from './commands';
 export {
 	addElementsCommand,
 	clearCommand,
 	replaceElementsCommand,
 } from './commands';
-export { createDocument, createStroke } from './create';
+export { createDocument, createStroke, DEFAULT_PAPER } from './create';
 export type {
 	EditorSnapshot,
 	EditorStore,
@@ -24,10 +29,17 @@ export type {
 	HexColor,
 	InkDocument,
 	InkSample,
+	Paper,
+	PaperPattern,
 	Stroke,
 	StrokeStyle,
 } from './model';
-export { CANVAS_SIZE, SCHEMA_VERSION } from './model';
+export {
+	CANVAS_SIZE,
+	PAPER_PATTERNS,
+	PAPER_SPACING,
+	SCHEMA_VERSION,
+} from './model';
 export { selectionBounds } from './select';
 export type {
 	MirrorAxis,

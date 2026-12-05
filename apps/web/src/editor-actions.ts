@@ -1,6 +1,7 @@
 import type {
 	EditorStore,
 	MirrorAxis,
+	Paper,
 	SelectionController,
 	StyleChange,
 } from '@handwriting/core';
@@ -23,6 +24,8 @@ export type EditorActions = {
 	duplicate(): boolean;
 	restyle(change: StyleChange): boolean;
 	mirror(axis: MirrorAxis): boolean;
+	/** Gives the page another paper, as one undo step. */
+	setPaper(paper: Paper): boolean;
 };
 
 export type EditorActionsOptions = {
@@ -62,5 +65,6 @@ export function createEditorActions(
 		duplicate: () => !busy() && selection.duplicate(),
 		restyle: (change) => !busy() && selection.restyle(change),
 		mirror: (axis) => !busy() && selection.mirror(axis),
+		setPaper: (paper) => !busy() && store.setPaper(paper),
 	};
 }

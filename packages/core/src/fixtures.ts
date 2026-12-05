@@ -1,3 +1,4 @@
+import { DEFAULT_PAPER } from './create';
 import type { Clock, IdGenerator, Timers } from './environment';
 import type { InkDocument, InkSample, Stroke, StrokeStyle } from './model';
 import { SCHEMA_VERSION } from './model';
@@ -75,6 +76,7 @@ export function documentWith(...elements: Stroke[]): InkDocument {
 		version: SCHEMA_VERSION,
 		createdAt: 1000,
 		updatedAt: 2000,
+		paper: DEFAULT_PAPER,
 		elements,
 	};
 }

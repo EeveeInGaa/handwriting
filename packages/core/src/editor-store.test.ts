@@ -30,6 +30,7 @@ describe('createEditorStore', () => {
 				version: 1,
 				createdAt: 42,
 				updatedAt: 42,
+				paper: { pattern: 'blank' },
 				elements: [],
 			},
 			canUndo: false,
@@ -205,6 +206,41 @@ describe('clear', () => {
 		store.clear();
 
 		expect(store.getSnapshot().canRedo).toBe(true);
+	});
+});
+
+describe('setPaper', () => {
+	it('changes the paper as one undoable step', () => {
+		const { store } = setup();
+
+		expect(store.setPaper({ pattern: 'squares', color: '#e9f0fa' })).toBe(true);
+		expect(store.getSnapshot().document.paper).toEqual({
+			pattern: 'squares',
+			color: '#e9f0fa',
+		});
+
+		store.undo();
+		expect(store.getSnapshot().document.paper).toEqual({ pattern: 'blank' });
+		store.redo();
+		expect(store.getSnapshot().document.paper.pattern).toBe('squares');
+	});
+
+	it('does nothing when the page already has that paper', () => {
+		const { store } = setup();
+		const before = store.getSnapshot();
+
+		expect(store.setPaper({ pattern: 'blank' })).toBe(false);
+		expect(store.getSnapshot()).toBe(before);
+	});
+
+	it('keeps the paper when the page is cleared', () => {
+		const { store, add } = setup();
+		store.setPaper({ pattern: 'lines' });
+		add(stroke('a'));
+
+		store.clear();
+
+		expect(store.getSnapshot().document.paper).toEqual({ pattern: 'lines' });
 	});
 });
 

@@ -47,11 +47,34 @@ export type Stroke = {
 
 export type DocumentElement = Stroke;
 
+/** What the paper shows under the ink. `blank` shows only its color. */
+export const PAPER_PATTERNS = ['blank', 'lines', 'squares', 'dots'] as const;
+export type PaperPattern = (typeof PAPER_PATTERNS)[number];
+
+/**
+ * Distance between neighbouring lines, grid lines or dots in document units:
+ * 32 rows on the canvas, a comfortable line height for handwriting at the
+ * default zoom. One value for every pattern, so a grid to snap to later is
+ * the grid the paper shows.
+ */
+export const PAPER_SPACING = 32;
+
+/** The paper is part of the page: handwriting on lines needs its lines. */
+export type Paper = {
+	readonly pattern: PaperPattern;
+	/**
+	 * Lowercase `#rrggbb`. Without it, the app shows its own default paper
+	 * color, which the core does not know.
+	 */
+	readonly color?: HexColor;
+};
+
 export type InkDocument = {
 	readonly version: typeof SCHEMA_VERSION;
 	/** Milliseconds since the Unix epoch. */
 	readonly createdAt: number;
 	/** Milliseconds since the Unix epoch. Never earlier than `createdAt`. */
 	readonly updatedAt: number;
+	readonly paper: Paper;
 	readonly elements: readonly DocumentElement[];
 };

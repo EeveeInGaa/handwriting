@@ -1,4 +1,4 @@
-import type { Command } from './commands';
+import type { ElementsCommand } from './commands';
 import { replaceElementsCommand } from './commands';
 import type { IdGenerator } from './environment';
 import type { Bounds, Point } from './geometry/types';
@@ -79,7 +79,7 @@ export function restyleCommand(
 	document: InkDocument,
 	ids: ReadonlySet<string>,
 	change: StyleChange,
-): Command {
+): ElementsCommand {
 	const replacements = new Map<string, readonly DocumentElement[]>();
 	for (const stroke of selectedStrokes(document, ids)) {
 		const style = { ...stroke.style, ...change };
@@ -159,7 +159,7 @@ export function mirrorCommand(
 	document: InkDocument,
 	ids: ReadonlySet<string>,
 	axis: MirrorAxis,
-): Command {
+): ElementsCommand {
 	const replacements = new Map<string, readonly DocumentElement[]>();
 	const extent = selectionExtent(document, ids);
 	if (extent !== undefined) {

@@ -1,5 +1,5 @@
 import { getCenterline } from './centerline';
-import type { Command } from './commands';
+import type { ElementsCommand } from './commands';
 import { replaceElementsCommand } from './commands';
 import type { Affine } from './geometry/affine';
 import { applyAffine, rotationAbout, scalingAbout } from './geometry/affine';
@@ -311,7 +311,7 @@ export function transformCommand(
 	document: InkDocument,
 	ids: ReadonlySet<string>,
 	transform: SelectionTransform,
-): Command {
+): ElementsCommand {
 	const replacements = new Map<string, readonly DocumentElement[]>();
 	if (!isIdentity(transform)) {
 		for (const stroke of selectedStrokes(document, ids)) {

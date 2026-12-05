@@ -20,13 +20,16 @@ import type { LayerView } from '../canvas/layer-view';
 import { layerView } from '../canvas/layer-view';
 import type { SelectionOverlay } from '../canvas/live-layer';
 import { createLiveLayer } from '../canvas/live-layer';
-import type { ScratchLayer, StaticLayerColors } from '../canvas/static-layer';
+import type { PaperStyle } from '../canvas/paper';
+import type { ScratchLayer } from '../canvas/static-layer';
 import { drawStaticLayer } from '../canvas/static-layer';
 import { hoverTip } from '../hover-tip';
 import type { FingerTapDetector } from '../input/finger-taps';
 import { eraserTool, penTool, selectionTool } from '../input/ink-tools';
 import type { PointerHover } from '../input/pointer-adapter';
 import { attachPointerAdapter } from '../input/pointer-adapter';
+import type { PaperPalette } from '../paper-presets';
+import { paperColor } from '../paper-presets';
 import type { PreferencesStore } from '../preferences-store';
 import { rotateSide } from '../selection-bar';
 import {
@@ -46,6 +49,8 @@ type DrawingSurfaceProps = {
 	readonly taps: FingerTapDetector;
 	/** Active tool, pen style, eraser settings and pen-only mode for new gestures. */
 	readonly preferences: PreferencesStore;
+	/** The paper colors; the first one shows on a page without its own. */
+	readonly paperPalette: PaperPalette;
 };
 
 function readToken(name: string): string {
@@ -108,9 +113,10 @@ function mountSurface(
 	selection: SelectionController,
 	taps: FingerTapDetector,
 	preferences: PreferencesStore,
+	paperPalette: PaperPalette,
 ): () => void {
 	const { surface, staticCanvas, live, inkCanvas, tailCanvas } = elements;
-	const colors: StaticLayerColors = { paper: readToken('--color-paper') };
+	const patternColor = readToken('--color-paper-pattern');
 	const outlineColor = readToken('--color-ink');
 	const selectionColor = readToken('--color-selection');
 	const tools = {
@@ -179,6 +185,16 @@ function mountSurface(
 		};
 	}
 
+	/** The paper of the page; its pattern lines are one CSS pixel wide. */
+	function paperStyle(document: InkDocument): PaperStyle {
+		return {
+			pattern: document.paper.pattern,
+			color: paperColor(document.paper, paperPalette),
+			patternColor,
+			lineWidth: Math.max(1, Math.round(pixelRatio)),
+		};
+	}
+
 	function drawStatic(): void {
 		drawnDocument = store.getSnapshot().document;
 		drawnWithoutSelection = moving();
@@ -187,7 +203,7 @@ function mountSurface(
 			scratch,
 			view,
 			staticDocument(drawnDocument),
-			colors,
+			paperStyle(drawnDocument),
 		);
 	}
 
@@ -327,7 +343,11 @@ function mountSurface(
 		liveLayer.draw(stroke);
 		liveLayer.drawEraser(outline, outlineColor);
 		liveLayer.drawHover(tip, outlineColor);
-		liveLayer.drawSelection(overlay, selectionColor, colors.paper);
+		liveLayer.drawSelection(
+			overlay,
+			selectionColor,
+			paperColor(drawnDocument.paper, paperPalette),
+		);
 	}
 
 	let frame = 0;
@@ -451,6 +471,7 @@ export function DrawingSurface({
 	selection,
 	taps,
 	preferences,
+	paperPalette,
 }: DrawingSurfaceProps) {
 	const surfaceRef = useRef<HTMLDivElement>(null);
 	const staticRef = useRef<HTMLCanvasElement>(null);
@@ -475,8 +496,9 @@ export function DrawingSurface({
 			selection,
 			taps,
 			preferences,
+			paperPalette,
 		);
-	}, [store, pen, eraser, selection, taps, preferences]);
+	}, [store, pen, eraser, selection, taps, preferences, paperPalette]);
 
 	return (
 		<div

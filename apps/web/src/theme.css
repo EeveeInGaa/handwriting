@@ -12,7 +12,8 @@
  */
 @theme static {
 	--color-surface: #e9e7e2;
-	--color-paper: #fdfcf9;
+	/* The default paper of a page, and the background of panels and toolbars. */
+	--color-paper: var(--color-paper-ivory);
 	--color-edge: #d6d3cc;
 	--color-ink: #1f1f24;
 	/* Outlines of a selection: apart from every pen color, so a frame never reads as ink. */
@@ -27,6 +28,19 @@
 	--color-pen-cyan: #2bbad6;
 	--color-pen-blue: #6182e3;
 	--color-pen-violet: #813c81;
+
+	/*
+	 * Paper presets, in panel order; the first one is the default. Only light
+	 * papers: every pen color must stay readable on them. A page stores the
+	 * chosen value, so changing one here leaves existing pages as they are.
+	 */
+	--color-paper-ivory: #fdfcf9;
+	--color-paper-white: #ffffff;
+	--color-paper-cream: #f7f0dc;
+	--color-paper-gray: #efeeeb;
+	--color-paper-blue: #eaf1fa;
+	/* Lines, grid and dots of the paper. Translucent, so they suit every paper color. */
+	--color-paper-pattern: #1f1f2429;
 }
 
 @layer base {

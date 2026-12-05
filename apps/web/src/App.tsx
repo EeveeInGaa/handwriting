@@ -14,6 +14,7 @@ import type { EditorActions } from './editor-actions';
 import type { FingerTapDetector } from './input/finger-taps';
 import { attachFingerTaps } from './input/finger-taps';
 import { attachShortcuts } from './input/shortcuts';
+import type { PaperPalette } from './paper-presets';
 import type { Palette } from './pen-presets';
 import type { PreferencesStore } from './preferences-store';
 import { strings } from './strings';
@@ -29,6 +30,7 @@ type AppProps = {
 	readonly taps: FingerTapDetector;
 	readonly preferences: PreferencesStore;
 	readonly palette: Palette;
+	readonly paperPalette: PaperPalette;
 	/** Whether the platform uses ⌘ for shortcuts. */
 	readonly apple: boolean;
 };
@@ -50,6 +52,7 @@ export function App({
 	taps,
 	preferences,
 	palette,
+	paperPalette,
 	apple,
 }: AppProps) {
 	const mainRef = useRef<HTMLElement>(null);
@@ -120,6 +123,7 @@ export function App({
 						selection={selection}
 						taps={taps}
 						preferences={preferences}
+						paperPalette={paperPalette}
 					/>
 					<SelectionBar
 						store={store}
@@ -137,6 +141,7 @@ export function App({
 					selection={selection}
 					actions={actions}
 					hint={hint}
+					paperPalette={paperPalette}
 					hand={hand}
 					apple={apple}
 				/>

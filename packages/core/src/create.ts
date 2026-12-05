@@ -1,6 +1,15 @@
 import type { Clock, IdGenerator } from './environment';
-import type { InkDocument, InkSample, Stroke, StrokeStyle } from './model';
+import type {
+	InkDocument,
+	InkSample,
+	Paper,
+	Stroke,
+	StrokeStyle,
+} from './model';
 import { SCHEMA_VERSION } from './model';
+
+/** A new page is blank, in the app's default paper color. */
+export const DEFAULT_PAPER: Paper = { pattern: 'blank' };
 
 export function createDocument(clock: Clock): InkDocument {
 	const now = clock.now();
@@ -8,6 +17,7 @@ export function createDocument(clock: Clock): InkDocument {
 		version: SCHEMA_VERSION,
 		createdAt: now,
 		updatedAt: now,
+		paper: DEFAULT_PAPER,
 		elements: [],
 	};
 }

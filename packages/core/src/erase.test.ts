@@ -262,6 +262,7 @@ describe('eraseStroke', () => {
 			version: 1 as const,
 			createdAt: 0,
 			updatedAt: 0,
+			paper: { pattern: 'blank' as const },
 			elements: fragments,
 		};
 

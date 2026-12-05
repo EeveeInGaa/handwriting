@@ -6,6 +6,7 @@ import {
 	clearCommand,
 	diffCommand,
 	isEmptyCommand,
+	paperCommand,
 	replaceElementsCommand,
 	revertCommand,
 } from './commands';
@@ -244,5 +245,34 @@ describe('diffCommand', () => {
 		);
 
 		expect(isEmptyCommand(diffCommand(before, after))).toBe(true);
+	});
+});
+
+describe('paperCommand', () => {
+	it('changes only the paper, and reverting restores it', () => {
+		const before = documentWith(stroke('a'));
+		const command = paperCommand(before, {
+			pattern: 'lines',
+			color: '#ffffff',
+		});
+
+		const after = applyCommand(before, command);
+
+		expect(after.paper).toEqual({ pattern: 'lines', color: '#ffffff' });
+		expect(after.elements).toBe(before.elements);
+		expect(revertCommand(after, command).paper).toBe(before.paper);
+	});
+
+	it('is empty when the paper stays the same', () => {
+		const document = documentWith();
+
+		expect(isEmptyCommand(paperCommand(document, { pattern: 'blank' }))).toBe(
+			true,
+		);
+		expect(
+			isEmptyCommand(
+				paperCommand(document, { pattern: 'blank', color: '#ffffff' }),
+			),
+		).toBe(false);
 	});
 });

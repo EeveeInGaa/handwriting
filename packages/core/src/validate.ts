@@ -4,9 +4,10 @@ import type {
 	HexColor,
 	InkDocument,
 	InkSample,
+	Paper,
 	StrokeStyle,
 } from './model';
-import { SCHEMA_VERSION } from './model';
+import { PAPER_PATTERNS, SCHEMA_VERSION } from './model';
 
 export type DocumentErrorCode =
 	| 'invalid-json'
@@ -149,6 +150,23 @@ function readStyle(value: unknown, path: string): StrokeStyle {
 	};
 }
 
+function readPaper(value: unknown, path: string): Paper {
+	const source = asRecord(value, path);
+	const pattern = PAPER_PATTERNS.find((entry) => entry === source.pattern);
+	if (pattern === undefined) {
+		return invalid(
+			`${path}.pattern`,
+			`Expected one of ${PAPER_PATTERNS.join(', ')}.`,
+		);
+	}
+	const color = source.color;
+	if (color === undefined) return { pattern };
+	if (typeof color !== 'string' || !HEX_COLOR.test(color)) {
+		return invalid(`${path}.color`, 'Expected a lowercase #rrggbb color.');
+	}
+	return { pattern, color: color as HexColor };
+}
+
 type ReadState = { totalSamples: number; readonly ids: Set<string> };
 
 function readElement(
@@ -231,6 +249,8 @@ function readDocument(input: unknown): InkDocument {
 		Number.POSITIVE_INFINITY,
 	);
 
+	const paper = readPaper(source.paper, 'paper');
+
 	const rawElements = asArray(source.elements, 'elements');
 	if (rawElements.length > LIMITS.maxElements) {
 		return reject(
@@ -244,7 +264,7 @@ function readDocument(input: unknown): InkDocument {
 		readElement(raw, `elements[${index}]`, state),
 	);
 
-	return { version: SCHEMA_VERSION, createdAt, updatedAt, elements };
+	return { version: SCHEMA_VERSION, createdAt, updatedAt, paper, elements };
 }
 
 /**

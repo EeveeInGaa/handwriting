@@ -2,6 +2,7 @@ import type { InkDocument, InkSample, Stroke } from '@handwriting/core';
 import { describe, expect, it } from 'vitest';
 import type { RecordingContext } from './fake-context';
 import { createRecordingContext } from './fake-context';
+import type { PaperStyle } from './paper';
 import type { ScratchLayer } from './static-layer';
 import { drawStaticLayer } from './static-layer';
 
@@ -23,7 +24,13 @@ function stroke(
 }
 
 function documentWith(...elements: Stroke[]): InkDocument {
-	return { version: 1, createdAt: 0, updatedAt: 0, elements };
+	return {
+		version: 1,
+		createdAt: 0,
+		updatedAt: 0,
+		paper: { pattern: 'blank' },
+		elements,
+	};
 }
 
 /** A scratch layer whose image prints as `scratch` in recorded calls. */
@@ -50,15 +57,20 @@ function recordAlphas(context: RecordingContext): string[] {
 	return alphas;
 }
 
+const PAPER: PaperStyle = {
+	pattern: 'blank',
+	color: '#fafafa',
+	patternColor: '#00000020',
+	lineWidth: 1,
+};
+
 describe('drawStaticLayer', () => {
 	const view = { size: 512, pixelsPerUnit: 0.5 };
 
 	it('fills the whole buffer with the paper color', () => {
 		const context = createRecordingContext();
 
-		drawStaticLayer(context, scratchLayer(), view, documentWith(), {
-			paper: '#fafafa',
-		});
+		drawStaticLayer(context, scratchLayer(), view, documentWith(), PAPER);
 
 		expect(context.calls).toEqual([
 			'setTransform(1,0,0,1,0,0)',
@@ -81,7 +93,7 @@ describe('drawStaticLayer', () => {
 					{ x: 30, y: 10 },
 				]),
 			),
-			{ paper: '#fafafa' },
+			PAPER,
 		);
 
 		expect(context.calls).toContain('moveTo(10,10)');
@@ -106,7 +118,7 @@ describe('drawStaticLayer', () => {
 					{ x: 5, y: 5 },
 				]),
 			),
-			{ paper: '#fafafa' },
+			PAPER,
 		);
 
 		expect(alphas).toEqual(['stroke@1']);
@@ -133,7 +145,7 @@ describe('drawStaticLayer', () => {
 					0.4,
 				),
 			),
-			{ paper: '#fafafa' },
+			PAPER,
 		);
 
 		// Bounds 97..203 × 37..43 units, at half scale 48.5..101.5 × 18.5..21.5
@@ -155,7 +167,7 @@ describe('drawStaticLayer', () => {
 			scratch,
 			view,
 			documentWith(stroke('a', [], 0.5)),
-			{ paper: '#fafafa' },
+			PAPER,
 		);
 
 		expect(scratch.context.calls).toEqual([]);
@@ -172,9 +184,7 @@ describe('drawStaticLayer', () => {
 			scratchLayer(),
 			view,
 			documentWith(stroke('a', [{ x: 8, y: 9 }])),
-			{
-				paper: '#fafafa',
-			},
+			PAPER,
 		);
 
 		expect(context.calls).toContain(`arc(8,9,3,0,${2 * Math.PI})`);

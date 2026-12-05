@@ -221,6 +221,59 @@ describe('validateDocument: sample values', () => {
 	});
 });
 
+describe('validateDocument: paper', () => {
+	function withPaper(paper: unknown) {
+		const input = raw();
+		input.paper = paper;
+		return input;
+	}
+
+	it.each(['blank', 'lines', 'squares', 'dots'])(
+		'accepts the %s pattern',
+		(pattern) => {
+			const result = validateDocument(withPaper({ pattern }));
+
+			expect(result.ok && result.document.paper).toEqual({ pattern });
+		},
+	);
+
+	it('keeps a paper color and leaves it out when absent', () => {
+		const colored = validateDocument(
+			withPaper({ pattern: 'dots', color: '#f7f0dc' }),
+		);
+		const plain = validateDocument(withPaper({ pattern: 'dots' }));
+
+		expect(colored.ok && colored.document.paper).toEqual({
+			pattern: 'dots',
+			color: '#f7f0dc',
+		});
+		expect(plain.ok && Object.keys(plain.document.paper)).toEqual(['pattern']);
+	});
+
+	it('rejects a document without paper', () => {
+		const input = raw();
+		delete input.paper;
+
+		expect(rejected(input)).toMatchObject({
+			code: 'invalid-structure',
+			path: 'paper',
+		});
+	});
+
+	it.each([
+		['pattern', { pattern: 'hexagons' }],
+		['pattern', { pattern: 1 }],
+		['color', { pattern: 'lines', color: '#FFFFFF' }],
+		['color', { pattern: 'lines', color: 'white' }],
+		['color', { pattern: 'lines', color: null }],
+	])('rejects an invalid paper %s: %j', (field, paper) => {
+		expect(rejected(withPaper(paper))).toMatchObject({
+			code: 'invalid-structure',
+			path: `paper.${field}`,
+		});
+	});
+});
+
 describe('validateDocument: style', () => {
 	function withStyle(change: Record<string, unknown>) {
 		const input = raw();

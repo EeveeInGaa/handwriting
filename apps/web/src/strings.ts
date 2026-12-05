@@ -28,6 +28,24 @@ export const strings = {
 	deleteKey: 'Delete',
 	selectionActions: 'Edit selection',
 	selectionBar: 'Selection actions',
+	paperSettings: 'Paper',
+	paperPattern: 'Pattern',
+	/** Names of the paper patterns, keyed like `PAPER_PATTERNS`. */
+	paperPatternNames: {
+		blank: 'Blank',
+		lines: 'Lines',
+		squares: 'Squares',
+		dots: 'Dots',
+	},
+	paperColor: 'Paper color',
+	/** Names of the paper colors, keyed like `PAPER_COLOR_IDS`. */
+	paperColorNames: {
+		ivory: 'Ivory',
+		white: 'White',
+		cream: 'Cream',
+		gray: 'Gray',
+		blue: 'Blue',
+	},
 	moreSelectionActions: 'More selection actions',
 	duplicate: 'Duplicate',
 	copy: 'Copy',

@@ -1,9 +1,10 @@
-import type { Command } from './commands';
+import type { Command, ElementsCommand } from './commands';
 import {
 	applyCommand,
 	clearCommand,
 	diffCommand,
 	isEmptyCommand,
+	paperCommand,
 } from './commands';
 import { createDocument } from './create';
 import type { Clock } from './environment';
@@ -17,7 +18,7 @@ import {
 	takeRedo,
 	takeUndo,
 } from './history';
-import type { InkDocument } from './model';
+import type { InkDocument, Paper } from './model';
 
 /**
  * Everything the UI reads from the editor. A snapshot never changes; every
@@ -56,10 +57,16 @@ export type EditorStore = {
 	redo(): boolean;
 	/** Removes every element as one undoable entry. Does nothing on an empty document. */
 	clear(): boolean;
+	/** Gives the page another paper as one undoable entry. Does nothing when it already has it. */
+	setPaper(paper: Paper): boolean;
 	/** Starts a gesture. Cancels a gesture that is still active. */
 	beginGesture(): void;
-	/** Applies a command right away, as part of the active gesture. Ignored without one. */
-	preview(command: Command): boolean;
+	/**
+	 * Applies a command right away, as part of the active gesture. Ignored
+	 * without one. Gestures change elements only, so their net change is an
+	 * element command.
+	 */
+	preview(command: ElementsCommand): boolean;
 	/**
 	 * Turns the result of the gesture into one history entry: one command from
 	 * the document at its start to the document now. Intermediate states, such
@@ -151,6 +158,13 @@ export function createEditorStore(options: EditorStoreOptions): EditorStore {
 		clear() {
 			dropGesture();
 			const changed = executeCommand(clearCommand(document));
+			publish();
+			return changed;
+		},
+
+		setPaper(paper) {
+			dropGesture();
+			const changed = executeCommand(paperCommand(document, paper));
 			publish();
 			return changed;
 		},
