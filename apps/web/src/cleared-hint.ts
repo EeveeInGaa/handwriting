@@ -1,5 +1,4 @@
-import type { EditorStore, InkDocument } from '@handwriting/core';
-import type { Timers } from './timers';
+import type { EditorStore, InkDocument, Timers } from '@handwriting/core';
 
 /** How long the hint stays, in milliseconds. */
 export const CLEARED_HINT_DURATION = 5000;

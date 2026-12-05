@@ -1,8 +1,7 @@
-import type { InkSample, StrokeStyle } from '@handwriting/core';
+import type { InkSample, StrokeStyle, Timers } from '@handwriting/core';
 import { createEditorStore, createPenController } from '@handwriting/core';
 import { describe, expect, it, vi } from 'vitest';
 import { createClearedHint } from './cleared-hint';
-import type { Timers } from './timers';
 
 const style: StrokeStyle = {
 	color: '#1f1f24',
@@ -44,12 +43,16 @@ function manualTimers() {
 function setup() {
 	let id = 0;
 	const store = createEditorStore({ clock: { now: () => 1000 } });
-	const pen = createPenController({ store, nextId: () => `id-${++id}` });
 	const { timers, advance } = manualTimers();
+	const pen = createPenController({
+		store,
+		nextId: () => `id-${++id}`,
+		timers,
+	});
 	const hint = createClearedHint({ store, timers, duration: 5000 });
 
 	function drawStroke(): void {
-		pen.begin(sample(100, 0), style);
+		pen.begin(sample(100, 0), style, 1);
 		pen.move([sample(200, 10)]);
 		pen.end();
 	}

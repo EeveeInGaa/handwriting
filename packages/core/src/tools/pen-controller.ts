@@ -3,7 +3,7 @@ import { createCenterlineBuilder } from '../brush/centerline-builder';
 import { addElementsCommand } from '../commands';
 import { createStroke } from '../create';
 import type { EditorStore } from '../editor-store';
-import type { IdGenerator } from '../environment';
+import type { IdGenerator, Timers } from '../environment';
 import { CANVAS_BOUNDS } from '../geometry/bounds';
 import { clipSamples } from '../geometry/clip';
 import type { Point } from '../geometry/types';
@@ -17,6 +17,7 @@ export type LiveStroke = {
 	/**
 	 * Points that never change again. The same array for the whole stroke; it
 	 * only grows, so the live layer can draw just the points it has not drawn yet.
+	 * It is replaced, by an empty one, only when a hold makes the stroke straight.
 	 */
 	readonly frozen: readonly Point[];
 	/** The end of the line that may still change, starting at the last frozen point. */
@@ -26,7 +27,22 @@ export type LiveStroke = {
 export type PenControllerOptions = {
 	readonly store: EditorStore;
 	readonly nextId: IdGenerator;
+	/** Time the hold that turns a stroke into a straight line. */
+	readonly timers: Timers;
 };
+
+/**
+ * Holding the pen still turns the stroke into a straight line. Distances are
+ * in screen points, so the gesture feels the same at every zoom level.
+ */
+export const STRAIGHT_LINE = {
+	/** How long the pen must rest, in milliseconds. */
+	holdDelay: 450,
+	/** How far the pen may drift while it rests. */
+	stillRadius: 4,
+	/** How far apart start and end must be, so a dot never becomes a line. */
+	minLength: 16,
+} as const;
 
 /**
  * Turns the samples of one pen gesture into strokes.
@@ -38,8 +54,11 @@ export type PenControllerOptions = {
  * (for example event timestamps); they are stored relative to the first sample.
  */
 export type PenController = {
-	/** Starts a stroke. A stroke that is still active is ended first, so no ink is lost. */
-	begin(sample: InkSample, style: StrokeStyle): void;
+	/**
+	 * Starts a stroke. A stroke that is still active is ended first, so no ink
+	 * is lost. `unitsPerPixel` converts the hold tolerances to document units.
+	 */
+	begin(sample: InkSample, style: StrokeStyle, unitsPerPixel: number): void;
 	/**
 	 * Adds samples to the active stroke. `predicted` samples only extend the live
 	 * line until the next call and are never stored.
@@ -51,6 +70,11 @@ export type PenController = {
 	cancel(): boolean;
 	/** The stroke in progress, or `undefined`. The same object until the next change. */
 	getLive(): LiveStroke | undefined;
+	/**
+	 * Calls `listener` when the live stroke changes without new input: a hold
+	 * turned it into a straight line. Returns a function that unsubscribes.
+	 */
+	subscribe(listener: () => void): () => void;
 };
 
 type ActiveStroke = {
@@ -61,7 +85,20 @@ type ActiveStroke = {
 	readonly builder: CenterlineBuilder;
 	predicted: readonly InkSample[];
 	live: LiveStroke | undefined;
+	/** Squared hold tolerances in document units. */
+	readonly stillRadius2: number;
+	readonly minLength2: number;
+	/** Where the pen started to rest. Moving farther than the radius restarts the hold. */
+	anchor: Point;
+	/** Set once a hold made the stroke straight; it stays straight until it ends. */
+	straight: boolean;
 };
+
+function distance2(a: Point, b: Point): number {
+	const dx = a.x - b.x;
+	const dy = a.y - b.y;
+	return dx * dx + dy * dy;
+}
 
 function isUsable(sample: InkSample): boolean {
 	return (
@@ -74,8 +111,10 @@ function isUsable(sample: InkSample): boolean {
 export function createPenController(
 	options: PenControllerOptions,
 ): PenController {
-	const { store, nextId } = options;
+	const { store, nextId, timers } = options;
+	const listeners = new Set<() => void>();
 	let active: ActiveStroke | undefined;
+	let holdTimer: number | undefined;
 
 	function add(stroke: ActiveStroke, sample: InkSample): void {
 		if (!isUsable(sample)) return;
@@ -83,31 +122,72 @@ export function createPenController(
 		// Validation requires times that never go backwards.
 		const time = Math.max(previous, sample.time - stroke.origin);
 		stroke.samples.push(time === sample.time ? sample : { ...sample, time });
-		stroke.builder.append(sample);
+		// A straight line is drawn from its two ends; the curve is not needed.
+		if (!stroke.straight) stroke.builder.append(sample);
+	}
+
+	function stopHold(): void {
+		if (holdTimer === undefined) return;
+		timers.clearTimeout(holdTimer);
+		holdTimer = undefined;
+	}
+
+	function startHold(stroke: ActiveStroke): void {
+		stopHold();
+		holdTimer = timers.setTimeout(() => {
+			holdTimer = undefined;
+			straighten(stroke);
+		}, STRAIGHT_LINE.holdDelay);
+	}
+
+	function straighten(stroke: ActiveStroke): void {
+		if (stroke !== active || stroke.straight) return;
+		const first = stroke.samples[0];
+		const last = stroke.samples.at(-1);
+		if (first === undefined || last === undefined) return;
+		if (distance2(first, last) < stroke.minLength2) return;
+		stroke.straight = true;
+		stroke.live = undefined;
+		for (const listener of [...listeners]) listener();
+	}
+
+	/** The raw samples that make up the stroke: just both ends once it is straight. */
+	function strokeSamples(stroke: ActiveStroke): readonly InkSample[] {
+		if (!stroke.straight) return stroke.samples;
+		const first = stroke.samples[0];
+		const last = stroke.samples.at(-1);
+		// A hold straightens only a stroke whose ends lie apart, so both exist.
+		return first === undefined || last === undefined
+			? stroke.samples
+			: [first, last];
 	}
 
 	function end(): boolean {
 		const stroke = active;
 		if (stroke === undefined) return false;
 		active = undefined;
+		stopHold();
 
-		const runs = clipSamples(stroke.samples, CANVAS_BOUNDS)
+		const style = stroke.straight
+			? { ...stroke.style, smoothing: 0 }
+			: stroke.style;
+		const runs = clipSamples(strokeSamples(stroke), CANVAS_BOUNDS)
 			.flatMap((run) => splitLongRun(run, LIMITS.maxSamplesPerElement))
 			.map(startAtZero);
 		if (runs.length === 0) return false;
 
-		const strokes = runs.map((samples) =>
-			createStroke(samples, stroke.style, nextId),
-		);
+		const strokes = runs.map((samples) => createStroke(samples, style, nextId));
 		return store.execute(
 			addElementsCommand(store.getSnapshot().document, strokes),
 		);
 	}
 
 	return {
-		begin(sample, style) {
+		begin(sample, style, unitsPerPixel) {
 			end();
 			if (!isUsable(sample)) return;
+			const stillRadius = STRAIGHT_LINE.stillRadius * unitsPerPixel;
+			const minLength = STRAIGHT_LINE.minLength * unitsPerPixel;
 			active = {
 				style,
 				origin: sample.time,
@@ -115,8 +195,13 @@ export function createPenController(
 				builder: createCenterlineBuilder(style.smoothing),
 				predicted: [],
 				live: undefined,
+				stillRadius2: stillRadius * stillRadius,
+				minLength2: minLength * minLength,
+				anchor: sample,
+				straight: false,
 			};
 			add(active, sample);
+			startHold(active);
 		},
 
 		move(samples, predicted = []) {
@@ -125,6 +210,17 @@ export function createPenController(
 			for (const sample of samples) add(stroke, sample);
 			stroke.predicted = predicted;
 			stroke.live = undefined;
+			// One check per event, not per sample: a pen that left the resting
+			// place restarts the hold from where it is now.
+			const last = stroke.samples.at(-1);
+			if (
+				!stroke.straight &&
+				last !== undefined &&
+				distance2(last, stroke.anchor) > stroke.stillRadius2
+			) {
+				stroke.anchor = last;
+				startHold(stroke);
+			}
 		},
 
 		end,
@@ -132,12 +228,17 @@ export function createPenController(
 		cancel() {
 			if (active === undefined) return false;
 			active = undefined;
+			stopHold();
 			return true;
 		},
 
 		getLive() {
 			const stroke = active;
 			if (stroke === undefined) return undefined;
+			if (stroke.straight) {
+				stroke.live ??= straightLive(stroke);
+				return stroke.live;
+			}
 			// The tail is computed here, once per frame, not on every pointer event.
 			stroke.live ??= {
 				style: stroke.style,
@@ -146,5 +247,32 @@ export function createPenController(
 			};
 			return stroke.live;
 		},
+
+		subscribe(listener) {
+			listeners.add(listener);
+			return () => {
+				listeners.delete(listener);
+			};
+		},
 	};
+}
+
+const NO_POINTS: readonly Point[] = [];
+
+/**
+ * A straight stroke has nothing frozen: its end follows the pen. Another
+ * frozen array tells the live layer to clear the curve it has drawn so far.
+ * The end sits on the newest predicted point, like the tip of a curved stroke.
+ */
+function straightLive(stroke: ActiveStroke): LiveStroke {
+	const [first] = stroke.samples;
+	const end = stroke.predicted.at(-1) ?? stroke.samples.at(-1);
+	const tail =
+		first === undefined || end === undefined
+			? NO_POINTS
+			: [
+					{ x: first.x, y: first.y },
+					{ x: end.x, y: end.y },
+				];
+	return { style: stroke.style, frozen: NO_POINTS, tail };
 }

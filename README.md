@@ -23,7 +23,7 @@ Details, priorities and status: [docs/features.md](docs/features.md).
 - [x] Line widths
 - [x] Smoothing presets (off, light, medium, strong)
 - [x] Opacity presets
-- [ ] Straight line on hold
+- [x] Straight line on hold
 - [ ] Pressure and tilt capture
 
 **Eraser**

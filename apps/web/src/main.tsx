@@ -1,4 +1,5 @@
 import './theme.css';
+import type { Timers } from '@handwriting/core';
 import {
 	createEditorStore,
 	createEraserController,
@@ -15,7 +16,6 @@ import { isApplePlatform } from './input/shortcuts';
 import { readPalette } from './pen-presets';
 import { loadPreferences, savePreferences } from './preferences';
 import { createPreferencesStore } from './preferences-store';
-import type { Timers } from './timers';
 
 /**
  * Random UUID v4. `crypto.randomUUID` exists only in secure contexts, so a page
@@ -51,7 +51,7 @@ const timers: Timers = {
 	clearTimeout: (handle) => window.clearTimeout(handle),
 };
 const store = createEditorStore({ clock: { now: () => Date.now() } });
-const pen = createPenController({ store, nextId });
+const pen = createPenController({ store, nextId, timers });
 const eraser = createEraserController({ store, nextId });
 const selection = createSelectionController({ store, nextId });
 /** Whether a stroke, an erasing movement or a selection gesture is in progress. */

@@ -379,6 +379,8 @@ function mountSurface(
 		if (store.getSnapshot().document !== drawnDocument) drawStatic();
 		drawLive();
 	});
+	// A hold turns the stroke into a straight line without a pointer event.
+	const unsubscribePen = pen.subscribe(scheduleFrame);
 	// Picking another tool or setting while hovering (P, E, S) updates the tip.
 	const unsubscribePreferences = preferences.subscribe(() => {
 		updateCursor();
@@ -424,6 +426,7 @@ function mountSurface(
 		eraser.cancel();
 		selection.cancel();
 		unsubscribe();
+		unsubscribePen();
 		unsubscribePreferences();
 		unsubscribeSelection();
 		observer.disconnect();

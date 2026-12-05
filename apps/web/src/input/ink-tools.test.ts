@@ -7,10 +7,11 @@ import type {
 } from '@handwriting/core';
 import {
 	createEditorStore,
+	createPenController,
 	createSelectionController,
 } from '@handwriting/core';
 import { describe, expect, it } from 'vitest';
-import { eraserTool, selectionTool } from './ink-tools';
+import { eraserTool, penTool, selectionTool } from './ink-tools';
 
 function sample(x: number, y: number): InkSample {
 	return { x, y, time: 0, pressure: 0.5 };
@@ -48,6 +49,43 @@ function recordingEraser() {
 	};
 	return { eraser, calls, moves, settings: () => settings };
 }
+
+describe('penTool', () => {
+	it('measures the hold that straightens a stroke in screen points', () => {
+		const store = createEditorStore({ clock: { now: () => 0 } });
+		const holds: (() => void)[] = [];
+		const pen = createPenController({
+			store,
+			nextId: () => 'line',
+			timers: {
+				setTimeout: (callback) => holds.push(callback),
+				clearTimeout: () => {},
+			},
+		});
+		const tool = penTool(pen, () => ({
+			color: '#1f1f24',
+			width: 2,
+			opacity: 1,
+			smoothing: 0.2,
+		}));
+
+		const smoothing = () =>
+			store.getSnapshot().document.elements.map((s) => s.style.smoothing);
+
+		// 24 units are 12 screen points at 2 units per point: too short for a line.
+		tool.begin(sample(100, 100), 2);
+		tool.move([sample(124, 100)], []);
+		for (const hold of holds) hold();
+		tool.end();
+		expect(smoothing()).toEqual([0.2]);
+
+		tool.begin(sample(100, 200), 2);
+		tool.move([sample(160, 200)], []);
+		holds.at(-1)?.();
+		tool.end();
+		expect(smoothing()).toEqual([0.2, 0]);
+	});
+});
 
 describe('eraserTool', () => {
 	it('converts the size in screen points to a radius in document units', () => {

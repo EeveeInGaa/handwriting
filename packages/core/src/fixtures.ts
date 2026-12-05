@@ -1,4 +1,4 @@
-import type { Clock, IdGenerator } from './environment';
+import type { Clock, IdGenerator, Timers } from './environment';
 import type { InkDocument, InkSample, Stroke, StrokeStyle } from './model';
 import { SCHEMA_VERSION } from './model';
 
@@ -27,6 +27,31 @@ export function manualClock(
 		now: () => time,
 		set: (next) => {
 			time = next;
+		},
+	};
+}
+
+/** Timers that run only when the test advances them. */
+export function manualTimers(): Timers & { advance(ms: number): void } {
+	let now = 0;
+	let nextHandle = 1;
+	const pending = new Map<number, { at: number; callback: () => void }>();
+	return {
+		setTimeout(callback, delay) {
+			pending.set(nextHandle, { at: now + delay, callback });
+			return nextHandle++;
+		},
+		clearTimeout(handle) {
+			pending.delete(handle);
+		},
+		advance(ms) {
+			now += ms;
+			for (const [handle, timer] of [...pending]) {
+				if (timer.at <= now) {
+					pending.delete(handle);
+					timer.callback();
+				}
+			}
 		},
 	};
 }

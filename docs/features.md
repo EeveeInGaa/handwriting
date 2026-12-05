@@ -7,15 +7,15 @@ Scope, priority and status of every feature, with the details an implementation 
 
 ## Drawing
 
-| Feature                   | Priority | Status  | Notes                                                                                                                   |
-| ------------------------- | -------- | ------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Preset colors             | Must     | Done    | Eight colors from the design tokens: graphite, red, orange, yellow, green, cyan, blue, violet. Graphite is the default. |
-| Custom colors             | Should   | Planned | HSV picker with hex input. At most 24 custom colors, persisted.                                                         |
-| Line widths               | Must     | Done    | Five presets in document units: 2, 4, 8, 14, 24. Default 4.                                                             |
-| Smoothing presets         | Must     | Done    | Off, light, medium, strong. Default: light. Lives in the pen panel.                                                     |
-| Opacity presets           | Should   | Done    | 100, 75, 50 and 25 percent. Applied to the whole path at once. Overlapping segments of one stroke do not darken.        |
-| Straight line on hold     | Should   | Planned | Holding still for about 450 ms turns the current stroke into a straight line.                                           |
-| Capture pressure and tilt | Should   | Planned | Stored with every sample and shown live in the info panel. Not used by the monoline brush.                              |
+| Feature                   | Priority | Status  | Notes                                                                                                                                                                                                                                  |
+| ------------------------- | -------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Preset colors             | Must     | Done    | Eight colors from the design tokens: graphite, red, orange, yellow, green, cyan, blue, violet. Graphite is the default.                                                                                                                |
+| Custom colors             | Should   | Planned | HSV picker with hex input. At most 24 custom colors, persisted.                                                                                                                                                                        |
+| Line widths               | Must     | Done    | Five presets in document units: 2, 4, 8, 14, 24. Default 4.                                                                                                                                                                            |
+| Smoothing presets         | Must     | Done    | Off, light, medium, strong. Default: light. Lives in the pen panel.                                                                                                                                                                    |
+| Opacity presets           | Should   | Done    | 100, 75, 50 and 25 percent. Applied to the whole path at once. Overlapping segments of one stroke do not darken.                                                                                                                       |
+| Straight line on hold     | Should   | Done    | Holding the pen within 4 screen points for 450 ms turns the stroke into a straight line from its start; until the lift, the end follows the pen. Strokes whose ends are less than 16 screen points apart stay as drawn. One undo step. |
+| Capture pressure and tilt | Should   | Planned | Stored with every sample and shown live in the info panel. Not used by the monoline brush.                                                                                                                                             |
 
 ## Eraser
 
@@ -48,7 +48,7 @@ Scope, priority and status of every feature, with the details an implementation 
 | Palm rejection    | Must     | Done    | One active ink pointer at a time. Pen beats touch. Pen-only drawing turns on after the first pen stroke and can be switched off in the pen panel. The switch appears only on devices where a pen has been used. |
 | Paper backgrounds | Should   | Planned | Blank, lines, square grid, dot grid. Adjustable paper color.                                                                                                                                                    |
 | Zoom and pan      | Should   | Planned | Pinch, ⌘/Ctrl + scroll, and a "fit" button.                                                                                                                                                                     |
-| Snap to grid      | Could    | Planned | Only for straight-line endpoints and for moving a selection.                                                                                                                                                    |
+| Snap to grid      | Could    | Planned | Only for straight-line endpoints and for moving a selection. Comes after paper backgrounds, so the grid it snaps to is visible.                                                                                 |
 
 ## General
 

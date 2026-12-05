@@ -1,8 +1,7 @@
-import type { StrokeStyle } from '@handwriting/core';
+import type { StrokeStyle, Timers } from '@handwriting/core';
 import type { EraserPreferences } from './eraser-presets';
 import type { Hand, PenOnlyMode, Preferences, Tool } from './preferences';
 import type { SelectionPreferences } from './selection-presets';
-import type { Timers } from './timers';
 
 /**
  * The current tool preferences as an external store for `useSyncExternalStore`.

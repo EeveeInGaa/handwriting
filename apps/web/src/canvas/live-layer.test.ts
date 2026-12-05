@@ -72,6 +72,27 @@ describe('createLiveLayer', () => {
 		expect(ink.pointsDrawn()).toBe(2);
 	});
 
+	it('clears the curve drawn so far when a hold makes the stroke straight', () => {
+		const { ink, tail, layer } = setup();
+		layer.draw(live(points(20), points(3, 19)));
+		ink.calls.length = 0;
+		tail.calls.length = 0;
+
+		layer.draw(
+			live(
+				[],
+				[
+					{ x: 0, y: 10 },
+					{ x: 40, y: 30 },
+				],
+			),
+		);
+
+		expect(ink.calls).toContain('clearRect(0,0,200,200)');
+		expect(ink.pointsDrawn()).toBe(0);
+		expect(tail.pointsDrawn()).toBe(2);
+	});
+
 	it('draws a stroke of a single point as a dot', () => {
 		const { tail, layer } = setup();
 

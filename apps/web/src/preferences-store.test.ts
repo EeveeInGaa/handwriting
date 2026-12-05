@@ -1,7 +1,7 @@
+import type { Timers } from '@handwriting/core';
 import { describe, expect, it } from 'vitest';
 import type { Preferences } from './preferences';
 import { createPreferencesStore } from './preferences-store';
-import type { Timers } from './timers';
 
 const initial: Preferences = {
 	tool: 'pen',

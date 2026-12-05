@@ -21,7 +21,12 @@ function sample(x: number, time: number): InkSample {
 function setup() {
 	let id = 0;
 	const store = createEditorStore({ clock: { now: () => 1000 } });
-	const pen = createPenController({ store, nextId: () => `id-${++id}` });
+	const pen = createPenController({
+		store,
+		nextId: () => `id-${++id}`,
+		// The strokes here end before any hold could make them straight.
+		timers: { setTimeout: () => 0, clearTimeout: () => {} },
+	});
 	const selection = createSelectionController({
 		store,
 		nextId: () => `copy-${++id}`,
@@ -35,7 +40,7 @@ function setup() {
 	});
 
 	function drawStroke(): void {
-		pen.begin(sample(100, 0), style);
+		pen.begin(sample(100, 0), style, 1);
 		pen.move([sample(200, 10)]);
 		pen.end();
 	}
@@ -76,7 +81,7 @@ describe('createEditorActions', () => {
 		drawStroke();
 		drawStroke();
 		actions.undo();
-		pen.begin(sample(300, 0), style);
+		pen.begin(sample(300, 0), style, 1);
 
 		expect(actions.undo()).toBe(false);
 		expect(actions.redo()).toBe(false);
@@ -88,7 +93,7 @@ describe('createEditorActions', () => {
 	it('keeps the drawn stroke as one undo step after it ends', () => {
 		const { store, pen, actions, drawStroke } = setup();
 		drawStroke();
-		pen.begin(sample(300, 0), style);
+		pen.begin(sample(300, 0), style, 1);
 		actions.undo();
 		pen.end();
 
@@ -160,7 +165,7 @@ describe('createEditorActions', () => {
 		drawStroke();
 		actions.selectAll();
 		actions.copy();
-		pen.begin(sample(100, 0), style);
+		pen.begin(sample(100, 0), style, 1);
 
 		expect(actions.paste()).toBe(false);
 		expect(actions.duplicate()).toBe(false);

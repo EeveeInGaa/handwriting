@@ -27,7 +27,7 @@ export type InkTool = {
 /** The pen with the style of the next stroke, read when a stroke begins. */
 export function penTool(pen: PenController, style: () => StrokeStyle): InkTool {
 	return {
-		begin: (sample) => pen.begin(sample, style()),
+		begin: (sample, unitsPerPixel) => pen.begin(sample, style(), unitsPerPixel),
 		move: (samples, predicted) => pen.move(samples, predicted),
 		end: () => pen.end(),
 		cancel: () => pen.cancel(),

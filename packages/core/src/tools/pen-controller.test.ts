@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { getCenterline } from '../centerline';
 import { createEditorStore } from '../editor-store';
-import { documentWith, manualClock, STYLE, sequentialIds } from '../fixtures';
+import {
+	documentWith,
+	manualClock,
+	manualTimers,
+	STYLE,
+	sequentialIds,
+} from '../fixtures';
 import { LIMITS } from '../limits';
 import type { InkSample, Stroke } from '../model';
 import { CANVAS_SIZE } from '../model';
 import { validateDocument } from '../validate';
 import type { LiveStroke } from './pen-controller';
-import { createPenController } from './pen-controller';
+import { createPenController, STRAIGHT_LINE } from './pen-controller';
 
 /** Event timestamps do not start at zero; the controller makes them relative. */
 const T0 = 50_000;
@@ -28,9 +34,14 @@ function setup() {
 		clock: manualClock(5000),
 		document: documentWith(),
 	});
-	const pen = createPenController({ store, nextId: sequentialIds('stroke') });
+	const timers = manualTimers();
+	const pen = createPenController({
+		store,
+		nextId: sequentialIds('stroke'),
+		timers,
+	});
 	const elements = () => store.getSnapshot().document.elements as Stroke[];
-	return { store, pen, elements };
+	return { store, pen, elements, timers };
 }
 
 function draw(
@@ -40,7 +51,7 @@ function draw(
 ): void {
 	const [first, ...rest] = samples;
 	if (first === undefined) return;
-	pen.begin(first, style);
+	pen.begin(first, style, 1);
 	pen.move(rest);
 }
 
@@ -133,7 +144,7 @@ describe('createPenController', () => {
 	it('commits a tap as a dot with a single sample', () => {
 		const { pen, elements } = setup();
 
-		pen.begin(sample(40, 60, 0), STYLE);
+		pen.begin(sample(40, 60, 0), STYLE, 1);
 		pen.end();
 
 		const [dot] = elements();
@@ -258,5 +269,188 @@ describe('createPenController', () => {
 		expect(pen.getLive()).toBeUndefined();
 		expect(pen.end()).toBe(false);
 		expect(store.getSnapshot()).toBe(before);
+	});
+	describe('straight line on hold', () => {
+		const { holdDelay } = STRAIGHT_LINE;
+
+		/** A wavy stroke from (100, 300) to (400, 300). */
+		function wave(): InkSample[] {
+			return Array.from({ length: 61 }, (_, i) =>
+				sample(100 + i * 5, 300 + Math.sin(i * 0.3) * 30, i * 4),
+			);
+		}
+
+		it('turns the stroke into a straight line after the pen rests', () => {
+			const { pen, timers } = setup();
+			const changes: number[] = [];
+			pen.subscribe(() => changes.push(1));
+
+			draw(pen, wave());
+			timers.advance(holdDelay - 1);
+			expect(pen.getLive()?.frozen.length).toBeGreaterThan(0);
+
+			timers.advance(1);
+			expect(changes).toHaveLength(1);
+			expect(pen.getLive()).toMatchObject({
+				frozen: [],
+				tail: [
+					{ x: 100, y: 300 },
+					{ x: 400, y: 300 + Math.sin(18) * 30 },
+				],
+			});
+		});
+
+		it('commits the line from its two ends, unsmoothed, as one undo step', () => {
+			const { store, pen, timers, elements } = setup();
+			const input = wave();
+
+			draw(pen, input);
+			timers.advance(holdDelay);
+			pen.end();
+
+			const [line] = elements();
+			expect(elements()).toHaveLength(1);
+			expect(line?.style).toEqual({ ...STYLE, smoothing: 0 });
+			expect(line?.samples).toEqual([
+				{ ...input[0], time: 0 },
+				{ ...input.at(-1), time: 240 },
+			]);
+			const centerline = line ? getCenterline(line) : [];
+			const end = input.at(-1) ?? sample(0, 0, 0);
+			const slope = (end.y - 300) / 300;
+			for (const point of centerline) {
+				expect(point.y).toBeCloseTo(300 + (point.x - 100) * slope, 6);
+			}
+			store.undo();
+			expect(elements()).toEqual([]);
+		});
+
+		it('lets the end follow the pen after the line appears', () => {
+			const { pen, timers, elements } = setup();
+
+			draw(pen, wave());
+			timers.advance(holdDelay);
+			pen.move([sample(500, 500, 900)], [sample(510, 510, 910)]);
+
+			expect(pen.getLive()?.tail.at(-1)).toEqual({ x: 510, y: 510 });
+			pen.end();
+			expect(elements()[0]?.samples.at(-1)).toMatchObject({ x: 500, y: 500 });
+		});
+
+		it('stays straight when the pen rests again', () => {
+			const { pen, timers } = setup();
+			const changes: number[] = [];
+			pen.subscribe(() => changes.push(1));
+
+			draw(pen, wave());
+			timers.advance(holdDelay);
+			pen.move([sample(600, 600, 900)]);
+			timers.advance(holdDelay * 2);
+
+			expect(changes).toHaveLength(1);
+			expect(pen.getLive()?.tail).toHaveLength(2);
+		});
+
+		it('keeps the curve while the pen pauses only briefly', () => {
+			const { pen, timers, elements } = setup();
+			const input = wave();
+
+			draw(pen, input.slice(0, 30));
+			timers.advance(holdDelay - 50);
+			pen.move(input.slice(30));
+			timers.advance(holdDelay - 50);
+			pen.end();
+
+			expect(elements()[0]?.samples).toHaveLength(input.length);
+		});
+
+		it('counts a tremor within the still radius as resting', () => {
+			const { pen, timers } = setup();
+
+			const input = wave();
+			const end = input.at(-1) ?? sample(0, 0, 0);
+			draw(pen, input);
+			timers.advance(holdDelay / 2);
+			pen.move([
+				sample(end.x + 2, end.y + 2, 300),
+				sample(end.x - 1, end.y - 1, 304),
+			]);
+			timers.advance(holdDelay / 2);
+
+			expect(pen.getLive()?.tail).toHaveLength(2);
+		});
+
+		it('measures the still radius and the minimum length in screen points', () => {
+			const { pen, timers, elements } = setup();
+
+			// 4 units of drift at 2 units per point is 2 points: still resting,
+			// but 24 units apart is 12 points, shorter than the minimum length.
+			pen.begin(sample(100, 100, 0), STYLE, 2);
+			pen.move([sample(120, 100, 10)]);
+			timers.advance(holdDelay / 2);
+			pen.move([sample(124, 100, 20)]);
+			timers.advance(holdDelay / 2);
+			pen.end();
+			expect(elements()[0]?.samples).toHaveLength(3);
+
+			pen.begin(sample(100, 200, 0), STYLE, 2);
+			pen.move([sample(120, 200, 10), sample(140, 200, 20)]);
+			timers.advance(holdDelay);
+			pen.end();
+			expect(elements()[1]?.samples).toHaveLength(2);
+			expect(elements()[1]?.style.smoothing).toBe(0);
+		});
+
+		it('never turns a dot or a rest before the first movement into a line', () => {
+			const { pen, timers, elements } = setup();
+
+			pen.begin(sample(200, 200, 0), STYLE, 1);
+			timers.advance(holdDelay * 2);
+			pen.move(wave().map((s) => ({ ...s, time: s.time + 1000 })));
+			pen.end();
+
+			expect(elements()[0]?.samples).toHaveLength(62);
+		});
+
+		it('does nothing when the hold ends after the stroke', () => {
+			const { pen, timers } = setup();
+			const changes: number[] = [];
+			pen.subscribe(() => changes.push(1));
+
+			draw(pen, wave());
+			pen.end();
+			draw(pen, curve(3));
+			pen.cancel();
+			timers.advance(holdDelay * 2);
+
+			expect(changes).toEqual([]);
+		});
+
+		it('clips a line that leaves the canvas at the edge', () => {
+			const { pen, timers, elements } = setup();
+
+			draw(pen, [sample(900, 500, 0), sample(1000, 540, 10)]);
+			timers.advance(holdDelay);
+			pen.move([sample(1100, 500, 600)]);
+			pen.end();
+
+			expect(elements()[0]?.samples).toMatchObject([
+				{ x: 900, y: 500 },
+				{ x: CANVAS_SIZE, y: 500 },
+			]);
+		});
+
+		it('stops calling a listener after it unsubscribes', () => {
+			const { pen, timers } = setup();
+			const changes: number[] = [];
+			const unsubscribe = pen.subscribe(() => changes.push(1));
+
+			unsubscribe();
+			draw(pen, wave());
+			timers.advance(holdDelay);
+
+			expect(changes).toEqual([]);
+			expect(pen.getLive()?.tail).toHaveLength(2);
+		});
 	});
 });

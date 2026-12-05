@@ -12,7 +12,7 @@ export type {
 	EditorStoreOptions,
 } from './editor-store';
 export { createEditorStore } from './editor-store';
-export type { Clock, IdGenerator } from './environment';
+export type { Clock, IdGenerator, Timers } from './environment';
 export type { EraserMode } from './erase';
 export type { Affine } from './geometry/affine';
 export { CANVAS_BOUNDS } from './geometry/bounds';
