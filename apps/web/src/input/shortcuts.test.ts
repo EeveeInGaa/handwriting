@@ -97,6 +97,29 @@ describe('shortcutFor', () => {
 		).toBeUndefined();
 	});
 
+	it('zooms with ⌘+ and ⌘− and fits with ⌘0, with or without Shift', () => {
+		expect(shortcutFor(keys('=', { code: 'Equal', metaKey: true }), true)).toBe(
+			'zoomIn',
+		);
+		// On a German layout + is its own key; on a US layout it needs Shift.
+		expect(
+			shortcutFor(keys('+', { code: 'BracketRight', ctrlKey: true }), false),
+		).toBe('zoomIn');
+		expect(
+			shortcutFor(
+				keys('+', { code: 'Equal', metaKey: true, shiftKey: true }),
+				true,
+			),
+		).toBe('zoomIn');
+		expect(shortcutFor(keys('-', { code: 'Minus', metaKey: true }), true)).toBe(
+			'zoomOut',
+		);
+		expect(
+			shortcutFor(keys('0', { code: 'Digit0', ctrlKey: true }), false),
+		).toBe('fit');
+		expect(shortcutFor(keys('0', { code: 'Digit0' }), true)).toBeUndefined();
+	});
+
 	it('leaves P and E with any modifier to the browser', () => {
 		for (const modifier of ['metaKey', 'ctrlKey', 'altKey', 'shiftKey']) {
 			expect(

@@ -8,6 +8,7 @@ import type {
 	Point,
 	SelectionController,
 	SelectionHandle,
+	ViewStore,
 } from '@handwriting/core';
 import {
 	CANVAS_SIZE,
@@ -31,7 +32,7 @@ import { attachPointerAdapter } from '../input/pointer-adapter';
 import type { PaperPalette } from '../paper-presets';
 import { paperColor } from '../paper-presets';
 import type { PreferencesStore } from '../preferences-store';
-import { rotateSide } from '../selection-bar';
+import { paperScreen, rotateSide } from '../selection-bar';
 import {
 	FRAME_GAP_POINTS,
 	frameLayout,
@@ -46,6 +47,8 @@ type DrawingSurfaceProps = {
 	readonly pen: PenController;
 	readonly eraser: EraserController;
 	readonly selection: SelectionController;
+	/** The part of the canvas the paper shows. Fingers, the wheel and the keyboard change it. */
+	readonly view: ViewStore;
 	/** Counts the fingers down, so a finger that starts a tap does not ink. */
 	readonly taps: FingerTapDetector;
 	/** Active tool, pen style, eraser settings and pen-only mode for new gestures. */
@@ -112,6 +115,7 @@ function mountSurface(
 	pen: PenController,
 	eraser: EraserController,
 	selection: SelectionController,
+	viewStore: ViewStore,
 	taps: FingerTapDetector,
 	preferences: PreferencesStore,
 	paperPalette: PaperPalette,
@@ -141,9 +145,13 @@ function mountSurface(
 		context2d(tailCanvas),
 	);
 	let view: LayerView = layerView(0, 1);
-	/** Document units per CSS pixel, for sizes given in screen points. */
+	/** Side length of the paper in CSS pixels. */
+	let paperWidth = 0;
+	/** Document units per CSS pixel at the zoom of the view, for sizes given in screen points. */
 	let unitsPerPixel = 1;
 	let pixelRatio = 1;
+	/** Whether the view changed since the layers were last drawn for it. */
+	let viewChanged = false;
 	/**
 	 * Whether the live layer holds the selection for a move. It is drawn once
 	 * when the move starts; every frame after that only shifts the layer.
@@ -167,12 +175,18 @@ function mountSurface(
 		);
 	}
 
-	/** The frame layout at a zoom, with the rotation handle on the side the action bar leaves free. */
+	/**
+	 * The frame layout at a zoom, with the rotation handle on the side the
+	 * action bar leaves free. The view never changes during a gesture, so the
+	 * current view belongs to the zoom of the gesture.
+	 */
 	function layoutFor(scale: number): FrameLayout {
 		const bounds = currentBounds();
 		return frameLayout(
 			scale,
-			bounds === undefined ? 'bottom' : rotateSide(bounds, scale),
+			bounds === undefined
+				? 'bottom'
+				: rotateSide(bounds, paperScreen(paperWidth, viewStore.getSnapshot())),
 		);
 	}
 
@@ -292,7 +306,9 @@ function mountSurface(
 	 * redrawing anything, so the cost of a frame does not grow with the
 	 * selection. A shift is rounded to device pixels, so the ink stays sharp
 	 * while it moves. A rotation or scaling uses the matrix the document gets
-	 * on release, with its translation converted from units to CSS pixels.
+	 * on release. The live layer's corner shows the origin of the view, not
+	 * the corner of the canvas, so the translation is corrected for it and
+	 * converted from units to CSS pixels.
 	 */
 	function drawMove(transform: string): void {
 		if (!moveDrawn) {
@@ -324,7 +340,13 @@ function mountSurface(
 		if (gesture?.kind === 'transform') {
 			const { a, b, c, d, e, f } = gesture.transform.matrix;
 			const css = 1 / unitsPerPixel;
-			drawMove(`matrix(${a}, ${b}, ${c}, ${d}, ${e * css}, ${f * css})`);
+			// Where the matrix takes the origin, relative to the origin.
+			const { x, y } = view.origin;
+			const shiftX = a * x + c * y + e - x;
+			const shiftY = b * x + d * y + f - y;
+			drawMove(
+				`matrix(${a}, ${b}, ${c}, ${d}, ${shiftX * css}, ${shiftY * css})`,
+			);
 			return;
 		}
 		if (moveDrawn) {
@@ -364,24 +386,36 @@ function mountSurface(
 			// Erases along the points of this frame. A change to the document
 			// redraws the static layer through the store subscription.
 			tools.eraser.flush();
-			drawLive();
+			// Zooming and panning redraw at most once per frame, however many
+			// wheel or touch events arrive.
+			if (viewChanged) showView();
+			else drawLive();
 		});
 	}
 
-	function resize(): void {
-		const width = surface.getBoundingClientRect().width;
-		pixelRatio = window.devicePixelRatio;
-		view = layerView(width, pixelRatio);
-		unitsPerPixel = width > 0 ? CANVAS_SIZE / width : 1;
-		// New buffers are empty; a move in progress draws its selection again.
+	/** Draws both layers for the current size and view. */
+	function showView(): void {
+		viewChanged = false;
+		const current = viewStore.getSnapshot();
+		view = layerView(paperWidth, pixelRatio, current);
+		unitsPerPixel =
+			paperWidth > 0 ? CANVAS_SIZE / (paperWidth * current.zoom) : 1;
+		// The live layer starts over; a move in progress draws its selection again.
 		moveDrawn = false;
-		for (const canvas of [staticCanvas, scratchCanvas, inkCanvas, tailCanvas]) {
-			canvas.width = view.size;
-			canvas.height = view.size;
-		}
 		liveLayer.setView(view);
 		drawStatic();
 		drawLive();
+	}
+
+	function resize(): void {
+		paperWidth = surface.getBoundingClientRect().width;
+		pixelRatio = window.devicePixelRatio;
+		const size = layerView(paperWidth, pixelRatio).size;
+		for (const canvas of [staticCanvas, scratchCanvas, inkCanvas, tailCanvas]) {
+			canvas.width = size;
+			canvas.height = size;
+		}
+		showView();
 	}
 
 	// Moving the window to a screen with another pixel density changes the
@@ -424,6 +458,11 @@ function mountSurface(
 			scheduleFrame();
 		}
 	});
+	const unsubscribeView = viewStore.subscribe(() => {
+		viewChanged = true;
+		updateCursor();
+		scheduleFrame();
+	});
 	// The observer also reports the first size, which draws the first frame.
 	const observer = new ResizeObserver(resize);
 	observer.observe(surface);
@@ -434,6 +473,7 @@ function mountSurface(
 		onChange: scheduleFrame,
 		taps,
 		penOnly: () => preferences.getSnapshot().penOnly === 'on',
+		view: viewStore,
 		onPenStroke: preferences.recordPenStroke,
 		// The contact that dismisses an open panel (light dismiss) must not draw.
 		blocked: () =>
@@ -455,6 +495,7 @@ function mountSurface(
 		unsubscribePen();
 		unsubscribePreferences();
 		unsubscribeSelection();
+		unsubscribeView();
 		observer.disconnect();
 		ratioQuery?.removeEventListener('change', onRatioChange);
 		cancelAnimationFrame(frame);
@@ -475,6 +516,7 @@ export function DrawingSurface({
 	pen,
 	eraser,
 	selection,
+	view,
 	taps,
 	preferences,
 	paperPalette,
@@ -500,11 +542,12 @@ export function DrawingSurface({
 			pen,
 			eraser,
 			selection,
+			view,
 			taps,
 			preferences,
 			paperPalette,
 		);
-	}, [store, pen, eraser, selection, taps, preferences, paperPalette]);
+	}, [store, pen, eraser, selection, view, taps, preferences, paperPalette]);
 
 	return (
 		<div

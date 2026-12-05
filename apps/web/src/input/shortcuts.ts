@@ -10,6 +10,9 @@ export type ShortcutAction =
 	| 'cut'
 	| 'paste'
 	| 'duplicate'
+	| 'zoomIn'
+	| 'zoomOut'
+	| 'fit'
 	| Tool;
 
 /** Single letters that pick a tool, without any modifier. */
@@ -33,6 +36,26 @@ const SELECTION_KEYS: Readonly<Record<string, ShortcutAction>> = {
 	Escape: 'deselect',
 	Delete: 'deleteSelection',
 	Backspace: 'deleteSelection',
+};
+
+/**
+ * Keys that zoom together with ⌘ or Ctrl, by the character they type and,
+ * for layouts that put it elsewhere, by the physical key. Shift is allowed:
+ * on many layouts + needs it.
+ */
+const ZOOM_KEYS: Readonly<Record<string, ShortcutAction>> = {
+	'=': 'zoomIn',
+	'+': 'zoomIn',
+	'-': 'zoomOut',
+	'0': 'fit',
+};
+const ZOOM_CODES: Readonly<Record<string, ShortcutAction>> = {
+	Equal: 'zoomIn',
+	NumpadAdd: 'zoomIn',
+	Minus: 'zoomOut',
+	NumpadSubtract: 'zoomOut',
+	Digit0: 'fit',
+	Numpad0: 'fit',
 };
 
 /** The fields of a `KeyboardEvent` that decide a shortcut. */
@@ -68,7 +91,8 @@ function letterOf(input: KeyInput): string | undefined {
  * V and D with the same modifier copy, cut, paste and duplicate. Only
  * the platform's own modifier counts, and Alt never does. P, E and S without
  * any modifier pick the pen, the eraser and the selection tool; Escape
- * deselects, Delete and Backspace delete the selection.
+ * deselects, Delete and Backspace delete the selection. ⌘+ / ⌘− zoom in and
+ * out, ⌘0 fits the page (Ctrl elsewhere), in place of the browser's zoom.
  */
 export function shortcutFor(
 	input: KeyInput,
@@ -85,6 +109,9 @@ export function shortcutFor(
 		? input.metaKey && !input.ctrlKey
 		: input.ctrlKey && !input.metaKey;
 	if (!modifier || input.altKey) return undefined;
+
+	const zoom = ZOOM_KEYS[input.key] ?? ZOOM_CODES[input.code];
+	if (zoom !== undefined) return zoom;
 
 	if (letter === 'z') return input.shiftKey ? 'redo' : 'undo';
 	if (input.shiftKey || letter === undefined) return undefined;

@@ -25,7 +25,12 @@ function setup() {
 	const ink = createRecordingContext();
 	const tail = createRecordingContext();
 	const layer = createLiveLayer(ink, tail);
-	layer.setView({ size: 200, pixelsPerUnit: 2 });
+	layer.setView({
+		size: 200,
+		pixelsPerUnit: 2,
+		origin: { x: 0, y: 0 },
+		zoom: 1,
+	});
 	ink.calls.length = 0;
 	tail.calls.length = 0;
 	return { ink, tail, layer };
@@ -124,7 +129,12 @@ describe('createLiveLayer', () => {
 		const frozen = points(6);
 		layer.draw(live(frozen, points(2, 5)));
 
-		layer.setView({ size: 400, pixelsPerUnit: 4 });
+		layer.setView({
+			size: 400,
+			pixelsPerUnit: 4,
+			origin: { x: 0, y: 0 },
+			zoom: 1,
+		});
 		ink.calls.length = 0;
 		layer.draw(live(frozen, points(2, 5)));
 
@@ -282,6 +292,25 @@ describe('createLiveLayer', () => {
 		expect(tail.calls.filter((call) => call.startsWith('setLineDash'))).toEqual(
 			['setLineDash(6,4)', 'setLineDash()'],
 		);
+	});
+
+	it('keeps frame and outlines as thin on screen when zoomed in, and draws them shifted by the view', () => {
+		const { tail, layer } = setup();
+		layer.setView({
+			size: 200,
+			pixelsPerUnit: 8,
+			origin: { x: 50, y: 20 },
+			zoom: 4,
+		});
+
+		layer.drawSelection(
+			{ kind: 'box', bounds: { minX: 60, minY: 30, maxX: 70, maxY: 40 } },
+			'#000000',
+		);
+
+		expect(tail.calls).toContain('setTransform(8,0,0,8,-400,-160)');
+		expect(tail.calls).toContain('setLineDash(1.5,1)');
+		expect(tail.lineWidth).toBe(0.25);
 	});
 
 	it('draws the handles of a frame solid, filled, with the stem to the rotation handle', () => {

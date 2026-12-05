@@ -1,9 +1,9 @@
-import type { EditorStore, SelectionController } from '@handwriting/core';
-import {
-	CANVAS_SIZE,
-	selectionBounds,
-	selectionStyle,
+import type {
+	EditorStore,
+	SelectionController,
+	ViewStore,
 } from '@handwriting/core';
+import { selectionBounds, selectionStyle } from '@handwriting/core';
 import {
 	CaretsToAxisDashedVertical,
 	CopyPlus,
@@ -17,7 +17,7 @@ import { useEditorState } from '../hooks/use-editor-state';
 import type { Palette } from '../pen-presets';
 import { penColorToken } from '../pen-presets';
 import type { PreferencesStore } from '../preferences-store';
-import { barPlacement } from '../selection-bar';
+import { barPlacement, paperScreen } from '../selection-bar';
 import { strings } from '../strings';
 import { ActionButton } from './ActionButton';
 import { PresetGroup } from './PresetGroup';
@@ -25,6 +25,8 @@ import { PresetGroup } from './PresetGroup';
 type SelectionBarProps = {
 	readonly store: EditorStore;
 	readonly selection: SelectionController;
+	/** The part of the canvas the paper shows; the bar follows the frame through it. */
+	readonly view: ViewStore;
 	readonly preferences: PreferencesStore;
 	readonly actions: EditorActions;
 	readonly palette: Palette;
@@ -48,7 +50,8 @@ function keepFocus(event: SyntheticEvent): void {
  * The most used selection actions at the frame: duplicate, delete, color,
  * flip, and "More" for the selection panel. It shows while strokes are
  * selected and no gesture runs, above the frame or, without room there,
- * below it, always on the paper.
+ * below it, always on the paper. It follows the frame when the view zooms or
+ * pans, and hides while the paper shows no part of it.
  *
  * It is a sibling of the drawing surface, not a child, so its pointer events
  * never reach the surface: a press on it starts no lasso, and fingers work on
@@ -57,6 +60,7 @@ function keepFocus(event: SyntheticEvent): void {
 export function SelectionBar({
 	store,
 	selection,
+	view,
 	preferences,
 	actions,
 	palette,
@@ -94,19 +98,28 @@ export function SelectionBar({
 			if (bar == null || paper == null || bounds === undefined) return;
 			const width = paper.getBoundingClientRect().width;
 			if (width === 0) return;
-			const { left, top } = barPlacement(
+			const placement = barPlacement(
 				bounds,
-				CANVAS_SIZE / width,
+				paperScreen(width, view.getSnapshot()),
 				bar.offsetWidth,
 			);
-			bar.style.left = `${left}px`;
-			bar.style.top = `${top}px`;
+			// Hidden rather than unmounted: zooming and panning never render the
+			// bar, so it shows again as soon as the view brings the frame back.
+			bar.style.visibility = placement === undefined ? 'hidden' : '';
+			if (placement === undefined) return;
+			bar.style.left = `${placement.left}px`;
+			bar.style.top = `${placement.top}px`;
 		}
 		place();
 		const observer = new ResizeObserver(place);
 		observer.observe(paper);
-		return () => observer.disconnect();
-	}, [bounds, visible]);
+		// Zooming and panning move the bar without rendering it again.
+		const unsubscribe = view.subscribe(place);
+		return () => {
+			observer.disconnect();
+			unsubscribe();
+		};
+	}, [bounds, visible, view]);
 
 	if (!visible) return null;
 	const style = selectionStyle(document, ids);

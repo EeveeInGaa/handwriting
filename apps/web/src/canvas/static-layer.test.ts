@@ -65,7 +65,12 @@ const PAPER: PaperStyle = {
 };
 
 describe('drawStaticLayer', () => {
-	const view = { size: 512, pixelsPerUnit: 0.5 };
+	const view = {
+		size: 512,
+		pixelsPerUnit: 0.5,
+		origin: { x: 0, y: 0 },
+		zoom: 1,
+	};
 
 	it('fills the whole buffer with the paper color', () => {
 		const context = createRecordingContext();
@@ -189,5 +194,73 @@ describe('drawStaticLayer', () => {
 
 		expect(context.calls).toContain(`arc(8,9,3,0,${2 * Math.PI})`);
 		expect(context.calls).toContain('fill()');
+	});
+
+	describe('zoomed in', () => {
+		// 128 × 128 units from (100, 0), four pixels per unit.
+		const zoomed = {
+			size: 512,
+			pixelsPerUnit: 4,
+			origin: { x: 100, y: 0 },
+			zoom: 8,
+		};
+
+		it('draws in document units shifted by the origin of the view', () => {
+			const context = createRecordingContext();
+
+			drawStaticLayer(context, scratchLayer(), zoomed, documentWith(), PAPER);
+
+			expect(context.calls.at(-1)).toBe('setTransform(4,0,0,4,-400,0)');
+		});
+
+		it('skips strokes the view does not show', () => {
+			const context = createRecordingContext();
+
+			drawStaticLayer(
+				context,
+				scratchLayer(),
+				zoomed,
+				documentWith(
+					stroke('outside', [
+						{ x: 500, y: 10 },
+						{ x: 600, y: 10 },
+					]),
+					stroke('inside', [
+						{ x: 110, y: 10 },
+						{ x: 120, y: 10 },
+					]),
+				),
+				PAPER,
+			);
+
+			expect(context.calls).toContain('moveTo(110,10)');
+			expect(context.calls).not.toContain('moveTo(500,10)');
+		});
+
+		it('blends a translucent stroke at its place in the view', () => {
+			const context = createRecordingContext();
+
+			drawStaticLayer(
+				context,
+				scratchLayer(),
+				zoomed,
+				documentWith(
+					stroke(
+						'a',
+						[
+							{ x: 110, y: 10 },
+							{ x: 120, y: 10 },
+						],
+						0.5,
+					),
+				),
+				PAPER,
+			);
+
+			// Bounds 107..123 × 7..13 units, 7..23 × 7..13 from the origin, at four pixels per unit.
+			expect(context.calls).toContain(
+				'drawImage(scratch,27,27,66,26,27,27,66,26)',
+			);
+		});
 	});
 });

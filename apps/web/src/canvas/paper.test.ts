@@ -4,7 +4,7 @@ import { createRecordingContext } from './fake-context';
 import type { PaperStyle } from './paper';
 import { drawPaper } from './paper';
 
-const view = { size: 2048, pixelsPerUnit: 2 };
+const view = { size: 2048, pixelsPerUnit: 2, origin: { x: 0, y: 0 }, zoom: 1 };
 const innerLines = CANVAS_SIZE / PAPER_SPACING - 1;
 
 function style(change: Partial<PaperStyle> = {}): PaperStyle {
@@ -80,7 +80,12 @@ describe('drawPaper', () => {
 
 		drawPaper(
 			context,
-			{ size: 1000, pixelsPerUnit: 1000 / CANVAS_SIZE },
+			{
+				size: 1000,
+				pixelsPerUnit: 1000 / CANVAS_SIZE,
+				origin: { x: 0, y: 0 },
+				zoom: 1,
+			},
 			style({ pattern: 'lines' }),
 		);
 
@@ -88,5 +93,22 @@ describe('drawPaper', () => {
 			.filter((call) => call.startsWith('moveTo('))
 			.map((call) => Number(call.slice('moveTo(0,'.length, -1)));
 		expect(ys.every(Number.isInteger)).toBe(true);
+	});
+
+	it('zoomed in, draws only the lines the view shows, shifted by its origin', () => {
+		const context = createRecordingContext();
+
+		// 256 × 256 units from (100, 300), four pixels per unit.
+		drawPaper(
+			context,
+			{ size: 1024, pixelsPerUnit: 4, origin: { x: 100, y: 300 }, zoom: 4 },
+			style({ pattern: 'squares' }),
+		);
+
+		const moves = context.calls.filter((call) => call.startsWith('moveTo('));
+		// Rows at 320 … 544 and columns at 128 … 352: eight of each.
+		expect(moves).toHaveLength(16);
+		expect(moves).toContain('moveTo(0,80)');
+		expect(moves).toContain('moveTo(112,0)');
 	});
 });

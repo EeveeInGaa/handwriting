@@ -8,6 +8,7 @@ import type {
 } from '@handwriting/core';
 import type { Context2D } from './context';
 import type { LayerView } from './layer-view';
+import { drawInDocumentUnits } from './layer-view';
 import { drawPolyline } from './polyline';
 import type { ScratchLayer } from './static-layer';
 import { drawStrokes } from './static-layer';
@@ -98,13 +99,22 @@ export type LiveLayer = {
 	setView(view: LayerView): void;
 };
 
-/** Width of the eraser and hover outlines in document units: a thin line at the default zoom. */
+/**
+ * Width of the eraser and hover outlines, and of the selection frame, in
+ * document units at zoom 1: a thin line. Divided by the zoom, so it looks the
+ * same at every zoom.
+ */
 const OUTLINE_WIDTH = 1;
-/** Dashes of a selection outline in document units, so it reads as a frame, not as ink. */
+/** Dashes of a selection outline in document units at zoom 1, so it reads as a frame, not as ink. */
 const SELECTION_DASH = [6, 4];
 
 export function createLiveLayer(ink: Context2D, tail: Context2D): LiveLayer {
-	let view: LayerView = { size: 1, pixelsPerUnit: 1 };
+	let view: LayerView = {
+		size: 1,
+		pixelsPerUnit: 1,
+		origin: { x: 0, y: 0 },
+		zoom: 1,
+	};
 	let frozen: readonly Point[] | undefined;
 	let drawnCount = 0;
 	let tailDirty = false;
@@ -114,14 +124,13 @@ export function createLiveLayer(ink: Context2D, tail: Context2D): LiveLayer {
 	function clear(context: Context2D): void {
 		context.setTransform(1, 0, 0, 1, 0, 0);
 		context.clearRect(0, 0, view.size, view.size);
-		const scale = view.pixelsPerUnit;
-		context.setTransform(scale, 0, 0, scale, 0, 0);
+		drawInDocumentUnits(context, view);
 	}
 
 	function outline(center: Point, radius: number, color: string): void {
 		tail.beginPath();
 		tail.arc(center.x, center.y, radius, 0, 2 * Math.PI);
-		tail.lineWidth = OUTLINE_WIDTH;
+		tail.lineWidth = OUTLINE_WIDTH / view.zoom;
 		tail.strokeStyle = color;
 		tail.stroke();
 	}
@@ -235,11 +244,11 @@ export function createLiveLayer(ink: Context2D, tail: Context2D): LiveLayer {
 				for (const point of rest) tail.lineTo(point.x, point.y);
 				tail.lineTo(first.x, first.y);
 			}
-			tail.lineWidth = OUTLINE_WIDTH;
+			tail.lineWidth = OUTLINE_WIDTH / view.zoom;
 			tail.lineCap = 'butt';
 			tail.lineJoin = 'miter';
 			tail.strokeStyle = color;
-			tail.setLineDash(SELECTION_DASH);
+			tail.setLineDash(SELECTION_DASH.map((length) => length / view.zoom));
 			tail.stroke();
 			tail.setLineDash([]);
 			if (overlay.kind === 'box' && overlay.handles !== undefined) {

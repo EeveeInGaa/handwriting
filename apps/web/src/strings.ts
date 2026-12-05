@@ -13,6 +13,7 @@ export const strings = {
 	cleared: 'Cleared',
 	undoClear: 'Undo clear',
 	clearedAnnouncement: 'Canvas cleared',
+	fitPage: 'Fit page',
 	tools: 'Tools',
 	/** Names of the tools, keyed like `TOOLS`. */
 	toolNames: { pen: 'Pen', eraser: 'Eraser', select: 'Select' },
@@ -111,6 +112,7 @@ export const strings = {
 			copy: '⌘C',
 			cut: '⌘X',
 			paste: '⌘V',
+			fit: '⌘0',
 		},
 		other: {
 			undo: 'Ctrl+Z',
@@ -119,6 +121,7 @@ export const strings = {
 			copy: 'Ctrl+C',
 			cut: 'Ctrl+X',
 			paste: 'Ctrl+V',
+			fit: 'Ctrl+0',
 		},
 	},
 } as const;

@@ -2,6 +2,7 @@ import type { Bounds, InkDocument, Stroke } from '@handwriting/core';
 import { getCenterline, getStrokeBounds } from '@handwriting/core';
 import type { Context2D } from './context';
 import type { LayerView } from './layer-view';
+import { drawInDocumentUnits, layerBounds } from './layer-view';
 import type { PaperStyle } from './paper';
 import { drawPaper } from './paper';
 import { drawPolyline } from './polyline';
@@ -30,10 +31,17 @@ function pixelRect(
 ): PixelRect | undefined {
 	if (bounds === undefined) return undefined;
 	const scale = view.pixelsPerUnit;
-	const x = Math.max(0, Math.floor(bounds.minX * scale) - 1);
-	const y = Math.max(0, Math.floor(bounds.minY * scale) - 1);
-	const right = Math.min(view.size, Math.ceil(bounds.maxX * scale) + 1);
-	const bottom = Math.min(view.size, Math.ceil(bounds.maxY * scale) + 1);
+	const { origin } = view;
+	const x = Math.max(0, Math.floor((bounds.minX - origin.x) * scale) - 1);
+	const y = Math.max(0, Math.floor((bounds.minY - origin.y) * scale) - 1);
+	const right = Math.min(
+		view.size,
+		Math.ceil((bounds.maxX - origin.x) * scale) + 1,
+	);
+	const bottom = Math.min(
+		view.size,
+		Math.ceil((bounds.maxY - origin.y) * scale) + 1,
+	);
 	if (right <= x || bottom <= y) return undefined;
 	return { x, y, width: right - x, height: bottom - y };
 }
@@ -62,13 +70,12 @@ function drawTranslucentStroke(
 ): void {
 	const rect = pixelRect(getStrokeBounds(stroke), view);
 	if (rect === undefined) return;
-	const scale = view.pixelsPerUnit;
 	const { x, y, width, height } = rect;
 
 	const buffer = scratch.context;
 	buffer.setTransform(1, 0, 0, 1, 0, 0);
 	buffer.clearRect(x, y, width, height);
-	buffer.setTransform(scale, 0, 0, scale, 0, 0);
+	drawInDocumentUnits(buffer, view);
 	buffer.globalAlpha = 1;
 	drawStroke(buffer, stroke);
 
@@ -76,13 +83,20 @@ function drawTranslucentStroke(
 	context.globalAlpha = stroke.style.opacity;
 	context.drawImage(scratch.image, x, y, width, height, x, y, width, height);
 	context.globalAlpha = 1;
-	context.setTransform(scale, 0, 0, scale, 0, 0);
+	drawInDocumentUnits(context, view);
+}
+
+function overlaps(a: Bounds, b: Bounds): boolean {
+	return (
+		a.minX <= b.maxX && b.minX <= a.maxX && a.minY <= b.maxY && b.minY <= a.maxY
+	);
 }
 
 /**
  * Draws strokes in their order, each at its opacity, in document units. The
  * static layer draws the document with it; the live layer draws a selection
- * that is being moved.
+ * that is being moved. Strokes the view does not show are skipped, so a
+ * zoomed-in view draws only the ink it shows.
  */
 export function drawStrokes(
 	context: Context2D,
@@ -90,9 +104,11 @@ export function drawStrokes(
 	view: LayerView,
 	strokes: readonly Stroke[],
 ): void {
-	const scale = view.pixelsPerUnit;
-	context.setTransform(scale, 0, 0, scale, 0, 0);
+	drawInDocumentUnits(context, view);
+	const visible = layerBounds(view);
 	for (const stroke of strokes) {
+		const bounds = getStrokeBounds(stroke);
+		if (bounds === undefined || !overlaps(bounds, visible)) continue;
 		if (stroke.style.opacity < 1) {
 			drawTranslucentStroke(context, scratch, view, stroke);
 		} else {

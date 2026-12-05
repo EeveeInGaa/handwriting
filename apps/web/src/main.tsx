@@ -5,6 +5,7 @@ import {
 	createEraserController,
 	createPenController,
 	createSelectionController,
+	createViewStore,
 } from '@handwriting/core';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -17,6 +18,7 @@ import { readPaperPalette } from './paper-presets';
 import { readPalette } from './pen-presets';
 import { loadPreferences, savePreferences } from './preferences';
 import { createPreferencesStore } from './preferences-store';
+import { createViewActions } from './view-actions';
 
 /**
  * Random UUID v4. `crypto.randomUUID` exists only in secure contexts, so a page
@@ -81,6 +83,9 @@ const actions = createEditorActions({
 preferences.subscribe(() => {
 	if (preferences.getSnapshot().tool !== 'select') selection.deselect();
 });
+// The view starts fitted on every visit; it is not part of the document.
+const view = createViewStore();
+const viewActions = createViewActions({ view, busy });
 const apple = isApplePlatform(navigator.platform);
 const taps = createFingerTapDetector();
 
@@ -97,6 +102,8 @@ createRoot(container).render(
 			eraser={eraser}
 			selection={selection}
 			actions={actions}
+			view={view}
+			viewActions={viewActions}
 			hint={hint}
 			taps={taps}
 			preferences={preferences}

@@ -3,6 +3,7 @@ import type {
 	EraserController,
 	PenController,
 	SelectionController,
+	ViewStore,
 } from '@handwriting/core';
 import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import type { ClearedHint } from './cleared-hint';
@@ -18,6 +19,7 @@ import type { PaperPalette } from './paper-presets';
 import type { Palette } from './pen-presets';
 import type { PreferencesStore } from './preferences-store';
 import { strings } from './strings';
+import type { ViewActions } from './view-actions';
 
 type AppProps = {
 	readonly store: EditorStore;
@@ -25,6 +27,9 @@ type AppProps = {
 	readonly eraser: EraserController;
 	readonly selection: SelectionController;
 	readonly actions: EditorActions;
+	/** The part of the canvas the paper shows. */
+	readonly view: ViewStore;
+	readonly viewActions: ViewActions;
 	readonly hint: ClearedHint;
 	/** Two-finger taps anywhere undo, three-finger taps redo. */
 	readonly taps: FingerTapDetector;
@@ -48,6 +53,8 @@ export function App({
 	eraser,
 	selection,
 	actions,
+	view,
+	viewActions,
 	hint,
 	taps,
 	preferences,
@@ -70,6 +77,10 @@ export function App({
 						preferences.setTool(action);
 						return;
 					}
+					if (action === 'zoomIn' || action === 'zoomOut' || action === 'fit') {
+						viewActions[action]();
+						return;
+					}
 					// A selection belongs to the selection tool, so selecting
 					// everything picks it. A selection only exists with that tool,
 					// so when nothing changed, it is already active.
@@ -82,7 +93,7 @@ export function App({
 				},
 				apple,
 			),
-		[actions, preferences, apple],
+		[actions, viewActions, preferences, apple],
 	);
 	useEffect(() => {
 		const root = mainRef.current;
@@ -121,6 +132,7 @@ export function App({
 						pen={pen}
 						eraser={eraser}
 						selection={selection}
+						view={view}
 						taps={taps}
 						preferences={preferences}
 						paperPalette={paperPalette}
@@ -128,6 +140,7 @@ export function App({
 					<SelectionBar
 						store={store}
 						selection={selection}
+						view={view}
 						preferences={preferences}
 						actions={actions}
 						palette={palette}
@@ -140,6 +153,8 @@ export function App({
 					store={store}
 					selection={selection}
 					actions={actions}
+					view={view}
+					viewActions={viewActions}
 					hint={hint}
 					paperPalette={paperPalette}
 					hand={hand}

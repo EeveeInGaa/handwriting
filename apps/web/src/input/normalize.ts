@@ -1,26 +1,47 @@
-import type { InkSample } from '@handwriting/core';
-import { CANVAS_SIZE } from '@handwriting/core';
+import type { CanvasView, InkSample, Point } from '@handwriting/core';
+import { CANVAS_SIZE, FIT_VIEW } from '@handwriting/core';
 
 /**
  * Maps viewport coordinates (`clientX`, `clientY`) to document units. Built
- * from the canvas rectangle once per gesture, so pointer events never trigger
- * a layout read.
+ * from the canvas rectangle and the view once per gesture, so pointer events
+ * never trigger a layout read.
  */
 export type ScreenToDocument = {
 	readonly left: number;
 	readonly top: number;
+	/** Document units per CSS pixel at the zoom of the view. */
 	readonly unitsPerPixel: number;
+	/** The document point in the top left corner of the paper. */
+	readonly origin: Point;
 };
 
-export function screenToDocument(rect: {
-	readonly left: number;
-	readonly top: number;
-	readonly width: number;
-}): ScreenToDocument {
+export function screenToDocument(
+	rect: {
+		readonly left: number;
+		readonly top: number;
+		readonly width: number;
+	},
+	view: CanvasView = FIT_VIEW,
+): ScreenToDocument {
 	return {
 		left: rect.left,
 		top: rect.top,
-		unitsPerPixel: rect.width > 0 ? CANVAS_SIZE / rect.width : 1,
+		unitsPerPixel: rect.width > 0 ? CANVAS_SIZE / (rect.width * view.zoom) : 1,
+		origin: { x: view.x, y: view.y },
+	};
+}
+
+/** The document point under a viewport point. */
+export function toDocumentPoint(
+	client: Point,
+	transform: ScreenToDocument,
+): Point {
+	return {
+		x:
+			transform.origin.x +
+			(client.x - transform.left) * transform.unitsPerPixel,
+		y:
+			transform.origin.y + (client.y - transform.top) * transform.unitsPerPixel,
 	};
 }
 
@@ -55,11 +76,15 @@ export function toInkSample(
 	event: PointerSampleSource,
 	transform: ScreenToDocument,
 ): InkSample {
+	const { x, y } = toDocumentPoint(
+		{ x: event.clientX, y: event.clientY },
+		transform,
+	);
 	const sample: {
 		-readonly [Key in keyof InkSample]: InkSample[Key];
 	} = {
-		x: (event.clientX - transform.left) * transform.unitsPerPixel,
-		y: (event.clientY - transform.top) * transform.unitsPerPixel,
+		x,
+		y,
 		time: event.timeStamp,
 		pressure: Number.isFinite(event.pressure)
 			? clamp(event.pressure, 0, 1)

@@ -50,7 +50,7 @@ Details, priorities and status: [docs/features.md](docs/features.md).
 - [x] Strokes clipped exactly to the canvas
 - [x] Palm rejection (pen beats touch, pen-only mode)
 - [x] Paper backgrounds (blank, lines, square grid, dot grid) and paper color
-- [ ] Zoom and pan
+- [x] Zoom and pan (pinch, ⌘/Ctrl + scroll, fit)
 - [x] Snap to grid
 
 **General**

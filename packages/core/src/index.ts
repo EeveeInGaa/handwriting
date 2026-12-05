@@ -86,3 +86,15 @@ export type {
 	DocumentResult,
 } from './validate';
 export { validateDocument } from './validate';
+export type { CanvasView, ViewStore } from './view';
+export {
+	clampView,
+	createViewStore,
+	FIT_VIEW,
+	isFit,
+	MAX_ZOOM,
+	MIN_ZOOM,
+	panBy,
+	visibleBounds,
+	zoomAround,
+} from './view';

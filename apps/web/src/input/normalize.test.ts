@@ -29,6 +29,21 @@ describe('screenToDocument', () => {
 		expect(sample).toMatchObject({ x: 0, y: 512 });
 	});
 
+	it('maps into the part of the canvas a zoomed view shows', () => {
+		const transform = screenToDocument(
+			{ left: 100, top: 50, width: 512 },
+			{ zoom: 4, x: 200, y: 300 },
+		);
+		const sample = toInkSample(
+			pointer({ clientX: 356, clientY: 50 }),
+			transform,
+		);
+
+		// Half a unit per pixel: 256 pixels to the right is 128 units from the view's left edge.
+		expect(transform.unitsPerPixel).toBe(0.5);
+		expect(sample).toMatchObject({ x: 328, y: 300 });
+	});
+
 	it('falls back to a unit scale for a canvas without width', () => {
 		expect(screenToDocument({ left: 0, top: 0, width: 0 }).unitsPerPixel).toBe(
 			1,
