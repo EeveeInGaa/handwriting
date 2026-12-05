@@ -427,3 +427,76 @@ describe('editing a selection', () => {
 		});
 	});
 });
+
+describe('editing a straight line', () => {
+	function lineSetup() {
+		const line: Stroke = {
+			type: 'stroke',
+			id: 'line',
+			samples: [
+				{ x: 100, y: 400, time: 0, pressure: 0.5 },
+				{ x: 300, y: 400, time: 30, pressure: 0.5 },
+			],
+			style: { ...STYLE, smoothing: 0 },
+		};
+		const store = createEditorStore({
+			clock: fixedClock(5000),
+			document: documentWith(horizontal('other', 100), line),
+		});
+		const selection = createSelectionController({
+			store,
+			nextId: sequentialIds('copy'),
+		});
+		selection.begin({ x: 200, y: 400 }, LASSO);
+		selection.end();
+		const samples = () =>
+			store.getSnapshot().document.elements.find((each) => each.id === 'line')
+				?.samples;
+		return { store, selection, samples };
+	}
+
+	it('dragging an end moves only that end, as one undo step with the same id', () => {
+		const { store, selection, samples } = lineSetup();
+		expect([...selection.getSnapshot().ids]).toEqual(['line']);
+
+		selection.begin({ x: 302, y: 398 }, LASSO);
+		selection.move([{ x: 330, y: 500 }]);
+		expect(selection.getLive()).toMatchObject({ kind: 'line-end', end: 'end' });
+		// The document changes only on release.
+		expect(samples()?.[1]).toMatchObject({ x: 300, y: 400 });
+		expect(selection.end()).toBe(true);
+
+		expect(samples()?.[0]).toMatchObject({ x: 100, y: 400 });
+		expect(samples()?.[1]).toMatchObject({ x: 328, y: 502 });
+		expect([...selection.getSnapshot().ids]).toEqual(['line']);
+		store.undo();
+		expect(samples()?.[1]).toMatchObject({ x: 300, y: 400 });
+	});
+
+	it('an end snaps to the end of another stroke and shows where', () => {
+		const { selection, samples } = lineSetup();
+
+		selection.begin({ x: 100, y: 400 }, LASSO);
+		selection.move([{ x: 104, y: 105 }]);
+		expect(selection.getLive()).toMatchObject({
+			kind: 'line-end',
+			end: 'start',
+			snap: { x: 100, y: 100 },
+		});
+		selection.end();
+		expect(samples()?.[0]).toMatchObject({ x: 100, y: 100 });
+	});
+
+	it('a drag on the middle of the line still moves it, and a tap on an end keeps the selection', () => {
+		const { selection } = lineSetup();
+
+		selection.begin({ x: 300, y: 400 }, LASSO);
+		selection.end();
+		expect([...selection.getSnapshot().ids]).toEqual(['line']);
+
+		selection.begin({ x: 200, y: 400 }, LASSO);
+		selection.move([{ x: 200, y: 450 }]);
+		expect(selection.getLive()).toMatchObject({ kind: 'move' });
+		selection.cancel();
+	});
+});

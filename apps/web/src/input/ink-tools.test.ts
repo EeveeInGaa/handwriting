@@ -178,7 +178,12 @@ describe('selectionTool', () => {
 					element: {
 						type: 'stroke',
 						id: 'line',
-						samples: [sample(100, 100), { ...sample(200, 100), time: 8 }],
+						// Three samples, so it gets a frame: a stroke of two shows handles at its ends.
+						samples: [
+							sample(100, 100),
+							{ ...sample(150, 100), time: 4 },
+							{ ...sample(200, 100), time: 8 },
+						],
 						style: { color: '#1f1f24', width: 2, opacity: 1, smoothing: 0 },
 					},
 				},

@@ -4,6 +4,14 @@ import type { IdGenerator } from '../environment';
 import { boundsContainPoint, expandBounds } from '../geometry/bounds';
 import { simplifiedIndices } from '../geometry/simplify';
 import type { Bounds, Point } from '../geometry/types';
+import type { LineEnd, StraightLine } from '../line-edit';
+import {
+	dragLineEnd,
+	lineEditCommand,
+	lineEndAt,
+	lineSnapTargets,
+	straightLineOf,
+} from '../line-edit';
 import type { Stroke } from '../model';
 import {
 	clampOffset,
@@ -34,7 +42,7 @@ import {
 	strokesHull,
 	transformCommand,
 } from '../selection-transform';
-import type { GridSnap } from '../snap';
+import type { GridSnap, SnapTargets } from '../snap';
 import { centerlineBounds, gridSnapOf, snapOffset } from '../snap';
 
 /** How a drag outside the selection selects: along a free path or with a rectangle. */
@@ -57,7 +65,10 @@ export type SelectionGestureSettings = {
 	readonly frame: FrameLayout;
 	/** How far from a handle a contact still grabs it, in document units. */
 	readonly handleRadius: number;
-	/** How close an edge of a moving selection snaps to the grid, in document units. */
+	/**
+	 * How close an edge of a moving selection snaps to the grid, and an end of
+	 * a straight line to the grid or a stroke end, in document units.
+	 */
 	readonly snapRadius: number;
 };
 
@@ -72,6 +83,16 @@ export type LiveSelection =
 			readonly kind: 'transform';
 			readonly handle: SelectionHandle;
 			readonly transform: SelectionTransform;
+	  }
+	/**
+	 * One end of a single selected straight line follows the pointer. `stroke`
+	 * is the line as it will be committed; `snap` is where the end snapped to.
+	 */
+	| {
+			readonly kind: 'line-end';
+			readonly end: LineEnd;
+			readonly stroke: Stroke;
+			readonly snap: Point | undefined;
 	  };
 
 export type SelectionSnapshot = {
@@ -90,6 +111,9 @@ export type SelectionControllerOptions = {
 /**
  * Selects strokes, moves, rotates, scales, deletes, copies, restyles and
  * mirrors them.
+ *
+ * A single selected straight line has no frame: a handle at each end moves
+ * that end, snapping like an end while drawing a line, as one history entry.
  *
  * A gesture that starts on a handle of the frame and drags rotates the
  * selection (the handle on the stem) or scales it (a corner); one that starts
@@ -170,6 +194,12 @@ type Gesture = {
 	snapBounds: Bounds | undefined;
 	/** The grid of the page, read with `extent`. */
 	grid: GridSnap;
+	/** The single selected straight line, whose ends are handles instead of a frame. */
+	readonly line: StraightLine | undefined;
+	/** The end of the line the gesture grabbed. */
+	readonly lineEnd: LineEnd | undefined;
+	/** What the dragged end snaps to, collected when the drag starts. */
+	lineTargets: SnapTargets | undefined;
 };
 
 function isUsable(point: Point): boolean {
@@ -246,7 +276,9 @@ export function createSelectionController(
 		const live = target.live;
 		if (live === undefined) {
 			// A tap on a handle keeps the selection as it is.
-			if (target.handle !== undefined) return false;
+			if (target.handle !== undefined || target.lineEnd !== undefined) {
+				return false;
+			}
 			const hit = strokeAt(document, target.start, target.settings.hitRadius);
 			setIds(new Set(hit === undefined ? [] : [hit.id]));
 			return false;
@@ -258,6 +290,9 @@ export function createSelectionController(
 			return store.execute(
 				transformCommand(document, snapshot.ids, live.transform),
 			);
+		}
+		if (live.kind === 'line-end') {
+			return store.execute(lineEditCommand(document, live.stroke));
 		}
 		const polygon =
 			live.kind === 'rectangle'
@@ -332,6 +367,28 @@ export function createSelectionController(
 
 	function dragged(current: Gesture, point: Point): LiveSelection {
 		const { start, settings } = current;
+		if (current.line !== undefined && current.lineEnd !== undefined) {
+			if (current.lineTargets === undefined) {
+				current.lineTargets = lineSnapTargets(
+					store.getSnapshot().document,
+					current.line,
+				);
+			}
+			// The end keeps its distance to where it was grabbed, so it does not jump to the pointer.
+			const grabbed =
+				current.lineEnd === 'start' ? current.line.start : current.line.end;
+			const dragged = dragLineEnd(
+				current.line,
+				current.lineEnd,
+				{
+					x: point.x + grabbed.x - start.x,
+					y: point.y + grabbed.y - start.y,
+				},
+				current.lineTargets,
+				settings.snapRadius,
+			);
+			return { kind: 'line-end', end: current.lineEnd, ...dragged };
+		}
 		if (current.handle !== undefined && current.bounds !== undefined) {
 			return transformed(current, current.handle, current.bounds, point);
 		}
@@ -373,16 +430,21 @@ export function createSelectionController(
 		begin(point, settings) {
 			end();
 			if (!isUsable(point)) return;
-			const bounds = selectionBounds(
-				store.getSnapshot().document,
-				snapshot.ids,
-			);
+			const { document } = store.getSnapshot();
+			const bounds = selectionBounds(document, snapshot.ids);
+			const line = straightLineOf(document, snapshot.ids);
+			const lineEnd =
+				line === undefined
+					? undefined
+					: lineEndAt(line, point, settings.handleRadius);
+			// A straight line shows its ends instead of the frame and its handles.
 			const handle =
-				bounds === undefined
+				bounds === undefined || line !== undefined
 					? undefined
 					: handleAt(bounds, settings.frame, point, settings.handleRadius);
 			const onSelection =
 				handle === undefined &&
+				lineEnd === undefined &&
 				bounds !== undefined &&
 				boundsContainPoint(expandBounds(bounds, settings.hitRadius), point);
 			gesture = {
@@ -397,6 +459,9 @@ export function createSelectionController(
 				extent: undefined,
 				snapBounds: undefined,
 				grid: 'none',
+				line,
+				lineEnd,
+				lineTargets: undefined,
 			};
 			notify();
 		},

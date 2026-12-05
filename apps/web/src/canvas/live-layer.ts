@@ -39,6 +39,13 @@ export type SelectionOverlay =
 			readonly bounds: Bounds;
 			/** The handles of the frame, while the selection can be rotated and scaled. */
 			readonly handles?: FrameHandles;
+	  }
+	/** The ends of a single selected straight line, as handles without a frame. */
+	| {
+			readonly kind: 'ends';
+			readonly points: readonly Point[];
+			/** Radius of each handle, in document units. */
+			readonly radius: number;
 	  };
 
 /** Round handles on the frame, and a stem from the frame to the rotation handle. */
@@ -139,19 +146,25 @@ export function createLiveLayer(ink: Context2D, tail: Context2D): LiveLayer {
 	 * Solid stem and handles in the stroke style of the frame, so they read
 	 * as something to grab, not as part of the frame.
 	 */
-	function drawHandles(handles: FrameHandles, fill: string): void {
-		const [from, to] = handles.stem;
-		tail.beginPath();
-		tail.moveTo(from.x, from.y);
-		tail.lineTo(to.x, to.y);
-		tail.stroke();
-		for (const point of handles.points) {
+	function drawHandles(
+		points: readonly Point[],
+		radius: number,
+		fill: string,
+	): void {
+		for (const point of points) {
 			tail.beginPath();
-			tail.arc(point.x, point.y, handles.radius, 0, 2 * Math.PI);
+			tail.arc(point.x, point.y, radius, 0, 2 * Math.PI);
 			tail.fillStyle = fill;
 			tail.fill();
 			tail.stroke();
 		}
+	}
+
+	function drawStem([from, to]: readonly [Point, Point]): void {
+		tail.beginPath();
+		tail.moveTo(from.x, from.y);
+		tail.lineTo(to.x, to.y);
+		tail.stroke();
 	}
 
 	function reset(): void {
@@ -229,6 +242,13 @@ export function createLiveLayer(ink: Context2D, tail: Context2D): LiveLayer {
 		drawSelection(overlay, color, handleFill) {
 			if (overlay === undefined) return;
 			clear(tail);
+			tail.lineWidth = OUTLINE_WIDTH / view.zoom;
+			tail.strokeStyle = color;
+			if (overlay.kind === 'ends') {
+				drawHandles(overlay.points, overlay.radius, handleFill ?? color);
+				tailDirty = true;
+				return;
+			}
 			tail.beginPath();
 			if (overlay.kind === 'box') {
 				const { minX, minY, maxX, maxY } = overlay.bounds;
@@ -252,7 +272,12 @@ export function createLiveLayer(ink: Context2D, tail: Context2D): LiveLayer {
 			tail.stroke();
 			tail.setLineDash([]);
 			if (overlay.kind === 'box' && overlay.handles !== undefined) {
-				drawHandles(overlay.handles, handleFill ?? color);
+				drawStem(overlay.handles.stem);
+				drawHandles(
+					overlay.handles.points,
+					overlay.handles.radius,
+					handleFill ?? color,
+				);
 			}
 			tailDirty = true;
 		},

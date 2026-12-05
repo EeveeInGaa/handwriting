@@ -72,9 +72,11 @@ const SNAP_DIRECTIONS: readonly Point[] = [
 /**
  * The end of a straight line, turned around its start onto the nearest
  * multiple of 45° when it is within `angleSnap` of it. The length stays, so
- * the end stays as far from the start as the pen is.
+ * the end stays as far from the start as the pen is. The turn moves the end
+ * by length × sin(angle), so on a long line, or zoomed in, even a small
+ * angle is a visible jump; the end snaps only if it moves at most `maxShift`.
  */
-export function snapLineEnd(start: Point, end: Point): Point {
+export function snapLineEnd(start: Point, end: Point, maxShift: number): Point {
 	const dx = end.x - start.x;
 	const dy = end.y - start.y;
 	const angle = Math.atan2(dy, dx);
@@ -85,10 +87,14 @@ export function snapLineEnd(start: Point, end: Point): Point {
 	// atan2 returns -π to π, so `steps` runs from -4 to 4.
 	const direction = SNAP_DIRECTIONS[(steps + 8) % 8] ?? { x: 1, y: 0 };
 	const length = Math.hypot(dx, dy);
-	return {
+	const snapped = {
 		x: start.x + direction.x * length,
 		y: start.y + direction.y * length,
 	};
+	if (Math.hypot(snapped.x - end.x, snapped.y - end.y) > maxShift) {
+		return { x: end.x, y: end.y };
+	}
+	return snapped;
 }
 
 /**
@@ -151,9 +157,10 @@ type ActiveStroke = {
  * The end of a straight line and what it snapped to. The end of another
  * stroke or a grid point comes first; otherwise the angle snaps to a multiple
  * of 45°. An end that would land on the start keeps the angle snap instead,
- * so the line never collapses into a dot.
+ * so the line never collapses into a dot. Drawing a line and dragging an end
+ * of one share it, so both snap the same way.
  */
-function lineEnd(
+export function straightLineEnd(
 	start: Point,
 	end: Point,
 	targets: SnapTargets | undefined,
@@ -168,7 +175,7 @@ function lineEnd(
 			return { point: snapped.point, snap: snapped.point };
 		}
 	}
-	return { point: snapLineEnd(start, end), snap: undefined };
+	return { point: snapLineEnd(start, end, radius), snap: undefined };
 }
 
 function distance2(a: Point, b: Point): number {
@@ -242,7 +249,12 @@ export function createPenController(
 		// A hold straightens only a stroke whose ends lie apart, so both exist.
 		if (first === undefined || last === undefined) return stroke.samples;
 		const start = stroke.start ?? first;
-		const end = lineEnd(start, last, stroke.targets, stroke.snapRadius).point;
+		const end = straightLineEnd(
+			start,
+			last,
+			stroke.targets,
+			stroke.snapRadius,
+		).point;
 		return [movedTo(first, start), movedTo(last, end)];
 	}
 
@@ -367,7 +379,12 @@ function straightLive(stroke: ActiveStroke): LiveStroke {
 		return { style: stroke.style, frozen: NO_POINTS, tail: NO_POINTS };
 	}
 	const start = stroke.start ?? { x: first.x, y: first.y };
-	const snapped = lineEnd(start, end, stroke.targets, stroke.snapRadius);
+	const snapped = straightLineEnd(
+		start,
+		end,
+		stroke.targets,
+		stroke.snapRadius,
+	);
 	const tail = [start, snapped.point];
 	return snapped.snap === undefined
 		? { style: stroke.style, frozen: NO_POINTS, tail }

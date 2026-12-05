@@ -348,6 +348,31 @@ describe('createLiveLayer', () => {
 		);
 	});
 
+	it('draws the ends of a straight line as filled handles without a frame', () => {
+		const { tail, layer } = setup();
+
+		layer.drawSelection(
+			{
+				kind: 'ends',
+				points: [
+					{ x: 10, y: 20 },
+					{ x: 90, y: 20 },
+				],
+				radius: 3,
+			},
+			'#0000ff',
+			'#ffffff',
+		);
+
+		expect(tail.calls).toContain(`arc(10,20,3,0,${2 * Math.PI})`);
+		expect(tail.calls).toContain(`arc(90,20,3,0,${2 * Math.PI})`);
+		expect(tail.calls.filter((call) => call === 'fill()')).toHaveLength(2);
+		expect(tail.calls.some((call) => call.startsWith('setLineDash'))).toBe(
+			false,
+		);
+		expect(tail.calls.some((call) => call.startsWith('lineTo'))).toBe(false);
+	});
+
 	it('closes a lasso back to its start', () => {
 		const { tail, layer } = setup();
 

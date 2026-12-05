@@ -8,13 +8,16 @@ import type {
 	Point,
 	SelectionController,
 	SelectionHandle,
+	Stroke,
 	ViewStore,
 } from '@handwriting/core';
 import {
 	CANVAS_SIZE,
 	handleAt,
+	lineEndAt,
 	selectionBounds,
 	selectionFrame,
+	straightLineOf,
 } from '@handwriting/core';
 import { useEffect, useRef } from 'react';
 import type { LayerView } from '../canvas/layer-view';
@@ -165,7 +168,15 @@ function mountSurface(
 	/** Whether the selection is being moved, rotated or scaled, so the live layer shows it. */
 	function moving(): boolean {
 		const kind = selection.getLive()?.kind;
-		return kind === 'move' || kind === 'transform';
+		return kind === 'move' || kind === 'transform' || kind === 'line-end';
+	}
+
+	/** The single selected straight line, whose ends replace the frame. */
+	function currentLine() {
+		return straightLineOf(
+			store.getSnapshot().document,
+			selection.getSnapshot().ids,
+		);
 	}
 
 	function currentBounds(): Bounds | undefined {
@@ -235,6 +246,18 @@ function mountSurface(
 		if (live?.kind === 'rectangle') {
 			return { kind: 'box', bounds: boxBetween(live.from, live.to) };
 		}
+		const radius = HANDLE_RADIUS_POINTS * unitsPerPixel;
+		if (live?.kind === 'line-end') {
+			const [first, last] = live.stroke.samples;
+			return first === undefined || last === undefined
+				? undefined
+				: { kind: 'ends', points: [first, last], radius };
+		}
+		// A straight line shows its ends; while it moves they move with the layer.
+		const line = currentLine();
+		if (line !== undefined) {
+			return { kind: 'ends', points: [line.start, line.end], radius };
+		}
 		const bounds = currentBounds();
 		if (bounds === undefined) return undefined;
 		const frame = grow(bounds, FRAME_GAP_POINTS * unitsPerPixel);
@@ -249,7 +272,7 @@ function mountSurface(
 			handles: {
 				points: Object.values(handles),
 				stem: [stemBase, handles.rotate],
-				radius: HANDLE_RADIUS_POINTS * unitsPerPixel,
+				radius,
 			},
 		};
 	}
@@ -263,6 +286,8 @@ function mountSurface(
 		const live = selection.getLive();
 		if (live?.kind === 'move') {
 			cursor = 'move';
+		} else if (live?.kind === 'line-end') {
+			cursor = 'grabbing';
 		} else if (live?.kind === 'transform') {
 			cursor =
 				live.handle === 'rotate' ? 'grabbing' : HANDLE_CURSORS[live.handle];
@@ -270,8 +295,19 @@ function mountSurface(
 			const bounds = currentBounds();
 			const point = hover?.point;
 			cursor = 'default';
-			if (bounds !== undefined && point !== undefined) {
-				const scale = hover?.unitsPerPixel ?? unitsPerPixel;
+			const line = currentLine();
+			const scale = hover?.unitsPerPixel ?? unitsPerPixel;
+			if (
+				line !== undefined &&
+				point !== undefined &&
+				lineEndAt(line, point, HANDLE_HIT_POINTS * scale) !== undefined
+			) {
+				cursor = 'grab';
+			} else if (
+				line === undefined &&
+				bounds !== undefined &&
+				point !== undefined
+			) {
 				const handle = handleAt(
 					bounds,
 					layoutFor(scale),
@@ -279,14 +315,17 @@ function mountSurface(
 					HANDLE_HIT_POINTS * scale,
 				);
 				if (handle !== undefined) cursor = HANDLE_CURSORS[handle];
-				else if (
-					point.x >= bounds.minX &&
-					point.x <= bounds.maxX &&
-					point.y >= bounds.minY &&
-					point.y <= bounds.maxY
-				) {
-					cursor = 'move';
-				}
+			}
+			if (
+				cursor === 'default' &&
+				bounds !== undefined &&
+				point !== undefined &&
+				point.x >= bounds.minX &&
+				point.x <= bounds.maxX &&
+				point.y >= bounds.minY &&
+				point.y <= bounds.maxY
+			) {
+				cursor = 'move';
 			}
 		}
 		surface.style.cursor = cursor;
@@ -331,8 +370,32 @@ function mountSurface(
 		return `translate(${toCss(offset.x)}px, ${toCss(offset.y)}px)`;
 	}
 
+	/**
+	 * A frame of dragging an end of a straight line: the line is redrawn where
+	 * it will be committed, with its ends and the ring where the end snapped.
+	 * One line is cheap to draw, so unlike a move it is drawn every frame.
+	 */
+	function drawLineEnd(stroke: Stroke, snap: Point | undefined): void {
+		if (moveDrawn) {
+			moveDrawn = false;
+			live.style.transform = '';
+		}
+		live.style.opacity = '1';
+		liveLayer.drawMoving([stroke], scratch);
+		liveLayer.drawSelection(
+			selectionOverlay(),
+			selectionColor,
+			paperColor(drawnDocument.paper, paperPalette),
+		);
+		liveLayer.drawSnap(snap, SNAP_MARK_POINTS * unitsPerPixel, selectionColor);
+	}
+
 	function drawLive(): void {
 		const gesture = selection.getLive();
+		if (gesture?.kind === 'line-end') {
+			drawLineEnd(gesture.stroke, gesture.snap);
+			return;
+		}
 		if (gesture?.kind === 'move') {
 			drawMove(shift(gesture.offset));
 			return;

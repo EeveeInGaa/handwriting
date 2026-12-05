@@ -41,6 +41,7 @@ Details, priorities and status: [docs/features.md](docs/features.md).
 - [x] Duplicate, copy and paste
 - [x] Edit style of the selection
 - [x] Rotate and scale with handles
+- [x] Edit the ends of a straight line
 - [x] Mirror horizontally and vertically
 - [x] Action bar at the selection
 

@@ -447,17 +447,17 @@ describe('createPenController', () => {
 		it('snaps a nearly level line onto the level, live and committed', () => {
 			const { pen, timers, elements } = setup();
 
-			// 3° below the level: 10 units of rise over 190.
+			// About 1° below the level: 4 units of rise over 190.
 			draw(pen, [
 				sample(100, 300, 0),
 				sample(200, 340, 100),
-				sample(290, 310, 200),
+				sample(290, 304, 200),
 			]);
 			timers.advance(holdDelay);
 
 			const end = pen.getLive()?.tail.at(-1);
 			expect(end?.y).toBe(300);
-			expect(end?.x).toBeCloseTo(100 + Math.hypot(190, 10), 9);
+			expect(end?.x).toBeCloseTo(100 + Math.hypot(190, 4), 9);
 			pen.end();
 			expect(elements()[0]?.samples.at(-1)).toMatchObject({
 				y: 300,
@@ -588,7 +588,7 @@ describe('snapLineEnd', () => {
 
 	it('snaps onto every multiple of 45° within 4° and keeps the length', () => {
 		for (const target of [0, 45, 90, 135, 180, -135, -90, -45]) {
-			const snapped = snapLineEnd(start, at(target + 3.9));
+			const snapped = snapLineEnd(start, at(target + 3.9), 8);
 			const expected = at(target);
 			expect(snapped.x).toBeCloseTo(expected.x, 9);
 			expect(snapped.y).toBeCloseTo(expected.y, 9);
@@ -596,13 +596,22 @@ describe('snapLineEnd', () => {
 	});
 
 	it('keeps vertical and level lines exactly on the axis', () => {
-		expect(snapLineEnd(start, at(92))).toMatchObject({ x: 500 });
-		expect(snapLineEnd(start, at(-178))).toMatchObject({ y: 500 });
+		expect(snapLineEnd(start, at(92), 8)).toMatchObject({ x: 500 });
+		expect(snapLineEnd(start, at(-178), 8)).toMatchObject({ y: 500 });
 	});
 
 	it('leaves angles farther than 4° from a multiple of 45° alone', () => {
 		const end = at(22.5);
-		expect(snapLineEnd(start, at(4.1))).toEqual(at(4.1));
-		expect(snapLineEnd(start, end)).toEqual(end);
+		expect(snapLineEnd(start, at(4.1), 8)).toEqual(at(4.1));
+		expect(snapLineEnd(start, end, 8)).toEqual(end);
+	});
+
+	it('snaps only when the end moves no farther than the given distance', () => {
+		// 3° off level moves the end of a 100-unit line by about 5.2 units.
+		expect(snapLineEnd(start, at(3), 6)).toMatchObject({ y: 500 });
+		expect(snapLineEnd(start, at(3), 5)).toEqual(at(3));
+		// A long line moves its end far, so it snaps only when it is almost level.
+		expect(snapLineEnd(start, at(3, 400), 8)).toEqual(at(3, 400));
+		expect(snapLineEnd(start, at(1, 400), 8)).toMatchObject({ y: 500 });
 	});
 });

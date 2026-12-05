@@ -24,6 +24,8 @@ export { CANVAS_BOUNDS } from './geometry/bounds';
 export type { Bounds, Point } from './geometry/types';
 export { HISTORY_LIMIT } from './history';
 export { LIMITS } from './limits';
+export type { LineEnd, StraightLine } from './line-edit';
+export { isStraightLine, lineEndAt, straightLineOf } from './line-edit';
 export type {
 	DocumentElement,
 	HexColor,
