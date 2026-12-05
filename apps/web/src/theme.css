@@ -33,6 +33,22 @@
 	html {
 		/* No rubber-band scrolling or pull-to-refresh while drawing near the edge. */
 		overscroll-behavior: none;
+		/*
+		 * The app is a tool, not a page to read: a long press or a drag that
+		 * starts beside the paper must not select labels or buttons, or open the
+		 * iOS callout menu.
+		 */
+		user-select: none;
+		-webkit-user-select: none;
+		-webkit-touch-callout: none;
+	}
+
+	/* Typed text stays selectable, so it can be corrected. */
+	input:not([type="radio"], [type="checkbox"]),
+	textarea,
+	[contenteditable="true"] {
+		user-select: text;
+		-webkit-user-select: text;
 	}
 }
 
@@ -50,12 +66,9 @@
 }
 
 /*
- * The drawing surface handles every touch itself: no scrolling, zooming,
- * text selection or the iOS callout menu on a long press.
+ * The drawing surface handles every touch itself: no scrolling or zooming.
+ * Text selection and the iOS callout menu are off for the whole app (see `html`).
  */
 @utility ink-surface {
 	touch-action: none;
-	user-select: none;
-	-webkit-user-select: none;
-	-webkit-touch-callout: none;
 }
