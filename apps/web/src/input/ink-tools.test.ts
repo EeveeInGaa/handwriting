@@ -146,7 +146,10 @@ describe('selectionTool', () => {
 				},
 			],
 		});
-		const selection = createSelectionController({ store });
+		const selection = createSelectionController({
+			store,
+			nextId: () => 'copy',
+		});
 		const tool = selectionTool(selection, () => ({ shape: 'lasso' }));
 		return { selection, tool };
 	}

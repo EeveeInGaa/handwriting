@@ -26,6 +26,16 @@ export const strings = {
 	selectionShapeNames: { lasso: 'Lasso', rectangle: 'Rectangle' },
 	deleteSelection: 'Delete selection',
 	deleteKey: 'Delete',
+	selectionActions: 'Edit selection',
+	duplicate: 'Duplicate',
+	copy: 'Copy',
+	cut: 'Cut',
+	paste: 'Paste',
+	mirrorHorizontal: 'Flip horizontally',
+	mirrorVertical: 'Flip vertically',
+	selectionStyle: 'Selected strokes',
+	/** A style legend while the selected strokes differ in that property. */
+	mixedLegend: (legend: string): string => `${legend} · Mixed`,
 	/** Announced whenever the number of selected strokes changes. */
 	selectedAnnouncement: (count: number): string =>
 		count === 0
@@ -74,7 +84,21 @@ export const strings = {
 	opacityName: (opacity: number): string => `${Math.round(opacity * 100)}%`,
 	/** Key names shown in tooltips, per platform. */
 	shortcutLabels: {
-		apple: { undo: '⌘Z', redo: '⇧⌘Z' },
-		other: { undo: 'Ctrl+Z', redo: 'Ctrl+Shift+Z' },
+		apple: {
+			undo: '⌘Z',
+			redo: '⇧⌘Z',
+			duplicate: '⌘D',
+			copy: '⌘C',
+			cut: '⌘X',
+			paste: '⌘V',
+		},
+		other: {
+			undo: 'Ctrl+Z',
+			redo: 'Ctrl+Shift+Z',
+			duplicate: 'Ctrl+D',
+			copy: 'Ctrl+C',
+			cut: 'Ctrl+X',
+			paste: 'Ctrl+V',
+		},
 	},
 } as const;

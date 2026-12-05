@@ -53,7 +53,7 @@ const timers: Timers = {
 const store = createEditorStore({ clock: { now: () => Date.now() } });
 const pen = createPenController({ store, nextId });
 const eraser = createEraserController({ store, nextId });
-const selection = createSelectionController({ store });
+const selection = createSelectionController({ store, nextId });
 /** Whether a stroke, an erasing movement or a selection gesture is in progress. */
 const busy = (): boolean =>
 	pen.getLive() !== undefined ||

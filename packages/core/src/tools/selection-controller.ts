@@ -1,17 +1,23 @@
+import { addElementsCommand } from '../commands';
 import type { EditorStore } from '../editor-store';
+import type { IdGenerator } from '../environment';
 import { boundsContainPoint, expandBounds } from '../geometry/bounds';
 import { simplifiedIndices } from '../geometry/simplify';
 import type { Bounds, Point } from '../geometry/types';
+import type { Stroke } from '../model';
 import {
 	clampOffset,
 	deleteCommand,
 	moveCommand,
 	rectanglePolygon,
+	selectedStrokes,
 	selectionBounds,
 	selectionExtent,
 	strokeAt,
 	strokesInside,
 } from '../select';
+import type { MirrorAxis, StyleChange } from '../selection-edits';
+import { copyStrokes, mirrorCommand, restyleCommand } from '../selection-edits';
 
 /** How a drag outside the selection selects: along a free path or with a rectangle. */
 export type SelectionShape = 'lasso' | 'rectangle';
@@ -41,14 +47,18 @@ export type LiveSelection =
 export type SelectionSnapshot = {
 	/** Ids of the selected strokes. Every id exists in the current document. */
 	readonly ids: ReadonlySet<string>;
+	/** Whether the in-app clipboard holds strokes to paste. */
+	readonly canPaste: boolean;
 };
 
 export type SelectionControllerOptions = {
 	readonly store: EditorStore;
+	/** Ids for duplicated and pasted strokes. */
+	readonly nextId: IdGenerator;
 };
 
 /**
- * Selects strokes and moves or deletes them.
+ * Selects strokes, moves, deletes, copies, restyles and mirrors them.
  *
  * A gesture that starts inside the bounds of the selection and drags moves
  * it; any other drag selects with a lasso or a rectangle; a tap selects the
@@ -60,6 +70,11 @@ export type SelectionControllerOptions = {
  * The selection is not part of the document or the history. It is a set of
  * ids: a moved stroke keeps its id, so it stays selected, and an id whose
  * stroke disappears (by undo, redo or clear) leaves the selection.
+ *
+ * The clipboard lives here too, inside the app: copying keeps the stroke
+ * objects, which never change, so a later edit of the originals does not
+ * change what is pasted. Every edit is one history entry; duplicated and
+ * pasted copies become the selection, so they can be dragged away at once.
  */
 export type SelectionController = {
 	getSnapshot(): SelectionSnapshot;
@@ -80,6 +95,22 @@ export type SelectionController = {
 	deselect(): boolean;
 	/** Deletes the selected strokes as one history entry. */
 	deleteSelected(): boolean;
+	/** Puts the selected strokes on the clipboard. Returns whether there were any. */
+	copy(): boolean;
+	/** Copies the selected strokes and deletes them. */
+	cut(): boolean;
+	/**
+	 * Adds copies of the clipboard, offset from where they were copied, and
+	 * selects them. The clipboard then holds the copies, so pasting again
+	 * places the next copies offset once more instead of on top.
+	 */
+	paste(): boolean;
+	/** Adds offset copies of the selection and selects them. */
+	duplicate(): boolean;
+	/** Changes color, width or opacity of the selection. Smoothing stays. */
+	restyle(change: StyleChange): boolean;
+	/** Mirrors the selection in place. */
+	mirror(axis: MirrorAxis): boolean;
 };
 
 /** Lasso points closer than this to the outline kept around them add nothing to the test. */
@@ -110,8 +141,9 @@ function sameIds(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
 export function createSelectionController(
 	options: SelectionControllerOptions,
 ): SelectionController {
-	const { store } = options;
-	let snapshot: SelectionSnapshot = { ids: new Set() };
+	const { store, nextId } = options;
+	let snapshot: SelectionSnapshot = { ids: new Set(), canPaste: false };
+	let clipboard: readonly Stroke[] = [];
 	let gesture: Gesture | undefined;
 	const listeners = new Set<() => void>();
 
@@ -121,7 +153,37 @@ export function createSelectionController(
 
 	function setIds(ids: ReadonlySet<string>): boolean {
 		if (sameIds(ids, snapshot.ids)) return false;
-		snapshot = { ids };
+		snapshot = { ...snapshot, ids };
+		return true;
+	}
+
+	function setClipboard(strokes: readonly Stroke[]): void {
+		clipboard = strokes;
+		const canPaste = strokes.length > 0;
+		if (canPaste !== snapshot.canPaste) snapshot = { ...snapshot, canPaste };
+	}
+
+	function deleteSelected(): boolean {
+		const { document } = store.getSnapshot();
+		// The store notifies `prune`, which empties the selection.
+		return store.execute(deleteCommand(document, snapshot.ids));
+	}
+
+	function copy(): boolean {
+		const strokes = selectedStrokes(store.getSnapshot().document, snapshot.ids);
+		if (strokes.length === 0) return false;
+		const before = snapshot;
+		setClipboard(strokes);
+		if (snapshot !== before) notify();
+		return true;
+	}
+
+	/** Adds the copies on top of the document as one history entry and selects them. */
+	function addCopies(copies: readonly Stroke[]): boolean {
+		const { document } = store.getSnapshot();
+		if (!store.execute(addElementsCommand(document, copies))) return false;
+		setIds(new Set(copies.map((copy) => copy.id)));
+		notify();
 		return true;
 	}
 
@@ -263,10 +325,37 @@ export function createSelectionController(
 			return changed;
 		},
 
-		deleteSelected() {
+		deleteSelected,
+		copy,
+
+		cut() {
+			return copy() && deleteSelected();
+		},
+
+		paste() {
+			if (clipboard.length === 0) return false;
+			const copies = copyStrokes(clipboard, nextId);
+			setClipboard(copies);
+			return addCopies(copies);
+		},
+
+		duplicate() {
+			const strokes = selectedStrokes(
+				store.getSnapshot().document,
+				snapshot.ids,
+			);
+			if (strokes.length === 0) return false;
+			return addCopies(copyStrokes(strokes, nextId));
+		},
+
+		restyle(change) {
 			const { document } = store.getSnapshot();
-			// The store notifies `prune`, which empties the selection.
-			return store.execute(deleteCommand(document, snapshot.ids));
+			return store.execute(restyleCommand(document, snapshot.ids, change));
+		},
+
+		mirror(axis) {
+			const { document } = store.getSnapshot();
+			return store.execute(mirrorCommand(document, snapshot.ids, axis));
 		},
 	};
 }

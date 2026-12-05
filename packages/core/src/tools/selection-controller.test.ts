@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createEditorStore } from '../editor-store';
-import { documentWith, fixedClock, STYLE } from '../fixtures';
+import { documentWith, fixedClock, STYLE, sequentialIds } from '../fixtures';
 import type { InkSample, Stroke } from '../model';
 import type { SelectionGestureSettings } from './selection-controller';
 import { createSelectionController } from './selection-controller';
@@ -26,12 +26,17 @@ function setup() {
 		clock: fixedClock(5000),
 		document: documentWith(horizontal('top', 100), horizontal('bottom', 200)),
 	});
-	const selection = createSelectionController({ store });
+	const selection = createSelectionController({
+		store,
+		nextId: sequentialIds('copy'),
+	});
 	const selected = () => [...selection.getSnapshot().ids];
+	const ids = () =>
+		store.getSnapshot().document.elements.map((each) => each.id);
 	const firstSample = (id: string) =>
 		store.getSnapshot().document.elements.find((each) => each.id === id)
 			?.samples[0];
-	return { store, selection, selected, firstSample };
+	return { store, selection, selected, ids, firstSample };
 }
 
 describe('selection controller', () => {
@@ -196,5 +201,93 @@ describe('selection controller', () => {
 		expect(selection.getLive()).toBeUndefined();
 		selection.end();
 		expect(selection.isActive()).toBe(false);
+	});
+});
+
+describe('editing a selection', () => {
+	it('duplicate adds offset copies under new ids as one undo step and selects them', () => {
+		const { store, selection, selected, ids, firstSample } = setup();
+		selection.selectAll();
+
+		expect(selection.duplicate()).toBe(true);
+
+		expect(ids()).toEqual(['top', 'bottom', 'copy-1', 'copy-2']);
+		expect(selected()).toEqual(['copy-1', 'copy-2']);
+		expect(firstSample('copy-1')).toMatchObject({ x: 116, y: 116 });
+		expect(selection.getSnapshot().canPaste).toBe(false);
+		store.undo();
+		expect(ids()).toEqual(['top', 'bottom']);
+		expect(selected()).toEqual([]);
+	});
+
+	it('paste cascades: each paste sits offset from the one before', () => {
+		const { selection, selected, ids, firstSample } = setup();
+		expect(selection.paste()).toBe(false);
+		selection.begin({ x: 150, y: 100 }, LASSO);
+		selection.end();
+
+		expect(selection.copy()).toBe(true);
+		expect(selection.getSnapshot().canPaste).toBe(true);
+		expect(selection.paste()).toBe(true);
+		expect(selection.paste()).toBe(true);
+
+		expect(ids()).toEqual(['top', 'bottom', 'copy-1', 'copy-2']);
+		expect(selected()).toEqual(['copy-2']);
+		expect(firstSample('copy-1')).toMatchObject({ x: 116, y: 116 });
+		expect(firstSample('copy-2')).toMatchObject({ x: 132, y: 132 });
+	});
+
+	it('paste keeps what was copied, even after the original changed', () => {
+		const { selection, firstSample } = setup();
+		selection.begin({ x: 150, y: 100 }, LASSO);
+		selection.end();
+		selection.copy();
+		selection.mirror('vertical');
+		selection.restyle({ color: '#ff0000' });
+
+		selection.paste();
+
+		expect(firstSample('copy-1')).toMatchObject({ x: 116, y: 116 });
+	});
+
+	it('cut copies and deletes, and the strokes can be pasted back', () => {
+		const { store, selection, ids } = setup();
+		selection.begin({ x: 150, y: 100 }, LASSO);
+		selection.end();
+
+		expect(selection.cut()).toBe(true);
+		expect(ids()).toEqual(['bottom']);
+		expect(selection.paste()).toBe(true);
+		expect(ids()).toEqual(['bottom', 'copy-1']);
+		store.undo();
+		store.undo();
+		expect(ids()).toEqual(['top', 'bottom']);
+	});
+
+	it('nothing selected: copy, cut, duplicate, restyle and mirror do nothing', () => {
+		const { store, selection } = setup();
+		expect(selection.copy()).toBe(false);
+		expect(selection.cut()).toBe(false);
+		expect(selection.duplicate()).toBe(false);
+		expect(selection.restyle({ width: 9 })).toBe(false);
+		expect(selection.mirror('horizontal')).toBe(false);
+		expect(store.getSnapshot().canUndo).toBe(false);
+	});
+
+	it('restyle and mirror are one undo step each and keep the selection', () => {
+		const { store, selection, selected } = setup();
+		selection.selectAll();
+
+		expect(selection.restyle({ width: 9 })).toBe(true);
+		expect(selection.restyle({ width: 9 })).toBe(false);
+		expect(selection.mirror('horizontal')).toBe(true);
+
+		expect(selected()).toEqual(['top', 'bottom']);
+		store.undo();
+		store.undo();
+		expect(
+			store.getSnapshot().document.elements.map((each) => each.style.width),
+		).toEqual([STYLE.width, STYLE.width]);
+		expect(store.getSnapshot().canUndo).toBe(false);
 	});
 });

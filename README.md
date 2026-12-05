@@ -37,10 +37,10 @@ Details, priorities and status: [docs/features.md](docs/features.md).
 - [x] Lasso and rectangle selection
 - [x] Move and delete
 - [x] Select all and deselect
-- [ ] Duplicate, copy and paste
-- [ ] Edit style of the selection
+- [x] Duplicate, copy and paste
+- [x] Edit style of the selection
 - [ ] Rotate and scale with handles
-- [ ] Mirror horizontally and vertically
+- [x] Mirror horizontally and vertically
 
 **Canvas**
 

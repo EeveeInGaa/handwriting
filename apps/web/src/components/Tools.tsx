@@ -1,3 +1,5 @@
+import type { EditorStore, SelectionController } from '@handwriting/core';
+import type { EditorActions } from '../editor-actions';
 import type { Palette } from '../pen-presets';
 import type { PreferencesStore } from '../preferences-store';
 import { strings } from '../strings';
@@ -8,10 +10,22 @@ import { SelectionSettings } from './SelectionSettings';
 type ToolsProps = {
 	readonly preferences: PreferencesStore;
 	readonly palette: Palette;
+	readonly store: EditorStore;
+	readonly selection: SelectionController;
+	readonly actions: EditorActions;
+	/** Whether the platform uses ⌘ for shortcuts. */
+	readonly apple: boolean;
 };
 
 /** The tools, stacked beside the canvas on the side of the free hand. */
-export function Tools({ preferences, palette }: ToolsProps) {
+export function Tools({
+	preferences,
+	palette,
+	store,
+	selection,
+	actions,
+	apple,
+}: ToolsProps) {
 	return (
 		<fieldset
 			aria-label={strings.tools}
@@ -19,7 +33,14 @@ export function Tools({ preferences, palette }: ToolsProps) {
 		>
 			<PenSettings preferences={preferences} palette={palette} />
 			<EraserSettings preferences={preferences} />
-			<SelectionSettings preferences={preferences} />
+			<SelectionSettings
+				preferences={preferences}
+				palette={palette}
+				store={store}
+				selection={selection}
+				actions={actions}
+				apple={apple}
+			/>
 		</fieldset>
 	);
 }

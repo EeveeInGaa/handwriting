@@ -28,6 +28,13 @@ export type {
 } from './model';
 export { CANVAS_SIZE, SCHEMA_VERSION } from './model';
 export { selectionBounds } from './select';
+export type {
+	MirrorAxis,
+	SelectionStyle,
+	Shared,
+	StyleChange,
+} from './selection-edits';
+export { selectionStyle } from './selection-edits';
 export type { SerializeResult } from './serialization';
 export { parseDocument, serializeDocument } from './serialization';
 export { getStrokeBounds } from './stroke-bounds';

@@ -26,17 +26,17 @@ Scope, priority and status of every feature, with the details an implementation 
 
 ## Selection
 
-| Feature                            | Priority | Status  | Notes                                                                                                                                                  |
-| ---------------------------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Tap to select a stroke             | Must     | Done    | Uses the same centerline as rendering and erasing. Hits within 8 screen points of the ink; a tap on empty paper deselects.                             |
-| Lasso selection                    | Must     | Done    | Selects every stroke that the lasso reaches: a stroke with any part inside it is selected whole, so everything caught moves together.                  |
-| Rectangle selection                | Should   | Done    | Same rule as the lasso. Lasso or rectangle is chosen in the selection panel.                                                                           |
-| Move and delete                    | Must     | Done    | Drag inside the selection to move it; it stops at the canvas edge. Delete or Backspace, or the delete button beside the canvas. Each is one undo step. |
-| Select all, deselect               | Should   | Done    | ⌘A / Ctrl+A selects all and picks the selection tool, Escape deselects. Picking another tool deselects too.                                            |
-| Duplicate, copy and paste          | Should   | Planned | In-app clipboard only, no system clipboard.                                                                                                            |
-| Edit style of the selection        | Should   | Planned | Shows a "mixed" state when selected strokes differ.                                                                                                    |
-| Rotate and scale with handles      | Should   | Planned |                                                                                                                                                        |
-| Mirror horizontally and vertically | Could    | Planned |                                                                                                                                                        |
+| Feature                            | Priority | Status  | Notes                                                                                                                                                    |
+| ---------------------------------- | -------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tap to select a stroke             | Must     | Done    | Uses the same centerline as rendering and erasing. Hits within 8 screen points of the ink; a tap on empty paper deselects.                               |
+| Lasso selection                    | Must     | Done    | Selects every stroke that the lasso reaches: a stroke with any part inside it is selected whole, so everything caught moves together.                    |
+| Rectangle selection                | Should   | Done    | Same rule as the lasso. Lasso or rectangle is chosen in the selection panel.                                                                             |
+| Move and delete                    | Must     | Done    | Drag inside the selection to move it; it stops at the canvas edge. Delete or Backspace, or the delete button beside the canvas. Each is one undo step.   |
+| Select all, deselect               | Should   | Done    | ⌘A / Ctrl+A selects all and picks the selection tool, Escape deselects. Picking another tool deselects too.                                              |
+| Duplicate, copy and paste          | Should   | Done    | ⌘D/⌘C/⌘X/⌘V (Ctrl elsewhere) or the selection panel. Copies sit 16 units down and right and are selected; pasting again cascades. In-app clipboard only. |
+| Edit style of the selection        | Should   | Done    | Color, width and opacity in the selection panel; a property the strokes do not share shows "Mixed" and no choice. Smoothing stays as drawn.              |
+| Rotate and scale with handles      | Should   | Planned |                                                                                                                                                          |
+| Mirror horizontally and vertically | Could    | Done    | In the selection panel. Mirrors in place, pen angles included; one undo step.                                                                            |
 
 ## Canvas
 

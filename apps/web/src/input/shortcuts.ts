@@ -6,6 +6,10 @@ export type ShortcutAction =
 	| 'selectAll'
 	| 'deselect'
 	| 'deleteSelection'
+	| 'copy'
+	| 'cut'
+	| 'paste'
+	| 'duplicate'
 	| Tool;
 
 /** Single letters that pick a tool, without any modifier. */
@@ -13,6 +17,15 @@ const TOOL_KEYS: Readonly<Record<string, Tool>> = {
 	p: 'pen',
 	e: 'eraser',
 	s: 'select',
+};
+
+/** Letters that act on the selection together with ⌘ or Ctrl, without Shift. */
+const CLIPBOARD_KEYS: Readonly<Record<string, ShortcutAction>> = {
+	a: 'selectAll',
+	c: 'copy',
+	x: 'cut',
+	v: 'paste',
+	d: 'duplicate',
 };
 
 /** Keys without a modifier that act on the selection. */
@@ -51,7 +64,8 @@ function letterOf(input: KeyInput): string | undefined {
 
 /**
  * ⌘Z / ⇧⌘Z on Apple platforms. Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y elsewhere,
- * where Ctrl+Y is the usual redo key. ⌘A / Ctrl+A selects everything. Only
+ * where Ctrl+Y is the usual redo key. ⌘A / Ctrl+A selects everything; C, X,
+ * V and D with the same modifier copy, cut, paste and duplicate. Only
  * the platform's own modifier counts, and Alt never does. P, E and S without
  * any modifier pick the pen, the eraser and the selection tool; Escape
  * deselects, Delete and Backspace delete the selection.
@@ -73,9 +87,9 @@ export function shortcutFor(
 	if (!modifier || input.altKey) return undefined;
 
 	if (letter === 'z') return input.shiftKey ? 'redo' : 'undo';
-	if (letter === 'a' && !input.shiftKey) return 'selectAll';
-	if (letter === 'y' && !apple && !input.shiftKey) return 'redo';
-	return undefined;
+	if (input.shiftKey || letter === undefined) return undefined;
+	if (letter === 'y' && !apple) return 'redo';
+	return CLIPBOARD_KEYS[letter];
 }
 
 const TEXT_INPUT_TYPES = new Set([

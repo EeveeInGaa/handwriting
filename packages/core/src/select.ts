@@ -71,10 +71,11 @@ export function rectanglePolygon(from: Point, to: Point): Point[] {
 	return [from, { x: to.x, y: from.y }, to, { x: from.x, y: to.y }];
 }
 
-function selectedElements(
+/** The selected strokes, in document order. */
+export function selectedStrokes(
 	document: InkDocument,
 	ids: ReadonlySet<string>,
-): DocumentElement[] {
+): Stroke[] {
 	return document.elements.filter((element) => ids.has(element.id));
 }
 
@@ -84,7 +85,7 @@ export function selectionBounds(
 	ids: ReadonlySet<string>,
 ): Bounds | undefined {
 	let result: Bounds | undefined;
-	for (const element of selectedElements(document, ids)) {
+	for (const element of selectedStrokes(document, ids)) {
 		const bounds = getStrokeBounds(element);
 		if (bounds === undefined) continue;
 		result = result === undefined ? bounds : unionBounds(result, bounds);
@@ -109,26 +110,33 @@ export function translateStroke(stroke: Stroke, offset: Point): Stroke {
 }
 
 /**
- * What of the selection must stay on the canvas: the centerline, which is
+ * What of the strokes must stay on the canvas: the centerline, which is
  * drawn, and the samples, which are stored. With smoothing, the samples can
- * lie outside the centerline at sharp turns. `undefined` without a selection.
- * A move computes it once and clamps every offset against it.
+ * lie outside the centerline at sharp turns. `undefined` without strokes.
  */
-export function selectionExtent(
-	document: InkDocument,
-	ids: ReadonlySet<string>,
-): Bounds | undefined {
+export function strokesExtent(strokes: readonly Stroke[]): Bounds | undefined {
 	let extent: Bounds | undefined;
-	for (const element of selectedElements(document, ids)) {
+	for (const stroke of strokes) {
 		for (const bounds of [
-			boundsFromPoints(getCenterline(element)),
-			boundsFromPoints(element.samples),
+			boundsFromPoints(getCenterline(stroke)),
+			boundsFromPoints(stroke.samples),
 		]) {
 			if (bounds === undefined) continue;
 			extent = extent === undefined ? bounds : unionBounds(extent, bounds);
 		}
 	}
 	return extent;
+}
+
+/**
+ * The extent of the selected strokes (see `strokesExtent`). A move computes
+ * it once and clamps every offset against it.
+ */
+export function selectionExtent(
+	document: InkDocument,
+	ids: ReadonlySet<string>,
+): Bounds | undefined {
+	return strokesExtent(selectedStrokes(document, ids));
 }
 
 /** The offset limited so that the extent stays on the canvas. */
@@ -154,7 +162,7 @@ export function moveCommand(
 ): Command {
 	const replacements = new Map<string, readonly DocumentElement[]>();
 	if (offset.x !== 0 || offset.y !== 0) {
-		for (const element of selectedElements(document, ids)) {
+		for (const element of selectedStrokes(document, ids)) {
 			replacements.set(element.id, [translateStroke(element, offset)]);
 		}
 	}
@@ -167,7 +175,7 @@ export function deleteCommand(
 	ids: ReadonlySet<string>,
 ): Command {
 	const replacements = new Map<string, readonly DocumentElement[]>();
-	for (const element of selectedElements(document, ids)) {
+	for (const element of selectedStrokes(document, ids)) {
 		replacements.set(element.id, []);
 	}
 	return replaceElementsCommand(document, replacements);

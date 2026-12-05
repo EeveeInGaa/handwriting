@@ -1,4 +1,9 @@
-import type { EditorStore, SelectionController } from '@handwriting/core';
+import type {
+	EditorStore,
+	MirrorAxis,
+	SelectionController,
+	StyleChange,
+} from '@handwriting/core';
 
 /**
  * The history, clear and selection actions behind every control that triggers
@@ -12,6 +17,12 @@ export type EditorActions = {
 	selectAll(): boolean;
 	deselect(): boolean;
 	deleteSelection(): boolean;
+	copy(): boolean;
+	cut(): boolean;
+	paste(): boolean;
+	duplicate(): boolean;
+	restyle(change: StyleChange): boolean;
+	mirror(axis: MirrorAxis): boolean;
 };
 
 export type EditorActionsOptions = {
@@ -45,5 +56,11 @@ export function createEditorActions(
 		selectAll: () => !busy() && selection.selectAll(),
 		deselect: () => !busy() && selection.deselect(),
 		deleteSelection: () => !busy() && selection.deleteSelected(),
+		copy: () => !busy() && selection.copy(),
+		cut: () => !busy() && selection.cut(),
+		paste: () => !busy() && selection.paste(),
+		duplicate: () => !busy() && selection.duplicate(),
+		restyle: (change) => !busy() && selection.restyle(change),
+		mirror: (axis) => !busy() && selection.mirror(axis),
 	};
 }

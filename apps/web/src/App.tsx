@@ -68,8 +68,9 @@ export function App({
 					// A selection belongs to the selection tool, so selecting
 					// everything picks it. A selection only exists with that tool,
 					// so when nothing changed, it is already active.
-					if (action === 'selectAll') {
-						if (actions.selectAll()) preferences.setTool('select');
+					// Pasted copies are selected, so pasting picks it too.
+					if (action === 'selectAll' || action === 'paste') {
+						if (actions[action]()) preferences.setTool('select');
 						return;
 					}
 					actions[action]();
@@ -97,7 +98,14 @@ export function App({
 		>
 			<h1 className="sr-only">{strings.appName}</h1>
 			<div className="grid w-16 shrink-0 place-items-center">
-				<Tools preferences={preferences} palette={palette} />
+				<Tools
+					preferences={preferences}
+					palette={palette}
+					store={store}
+					selection={selection}
+					actions={actions}
+					apple={apple}
+				/>
 			</div>
 			<div className="canvas-frame min-w-0 flex-1 py-4">
 				<DrawingSurface

@@ -44,7 +44,7 @@ describe('shortcutFor', () => {
 		expect(
 			shortcutFor(keys('z', { metaKey: true, ctrlKey: true }), true),
 		).toBeUndefined();
-		expect(shortcutFor(keys('x', { metaKey: true }), true)).toBeUndefined();
+		expect(shortcutFor(keys('q', { metaKey: true }), true)).toBeUndefined();
 	});
 
 	it('follows the layout: Z on a German keyboard sits where Y is in the US', () => {
@@ -74,6 +74,17 @@ describe('shortcutFor', () => {
 		expect(
 			shortcutFor(keys('a', { metaKey: true, shiftKey: true }), true),
 		).toBeUndefined();
+	});
+
+	it('copies, cuts, pastes and duplicates with ⌘ or Ctrl, never with Shift', () => {
+		expect(shortcutFor(keys('c', { metaKey: true }), true)).toBe('copy');
+		expect(shortcutFor(keys('x', { ctrlKey: true }), false)).toBe('cut');
+		expect(shortcutFor(keys('v', { metaKey: true }), true)).toBe('paste');
+		expect(shortcutFor(keys('d', { ctrlKey: true }), false)).toBe('duplicate');
+		expect(
+			shortcutFor(keys('v', { metaKey: true, shiftKey: true }), true),
+		).toBeUndefined();
+		expect(shortcutFor(keys('c'), true)).toBeUndefined();
 	});
 
 	it('deselects with Escape and deletes the selection with Delete or Backspace', () => {

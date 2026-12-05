@@ -22,7 +22,10 @@ function setup() {
 	let id = 0;
 	const store = createEditorStore({ clock: { now: () => 1000 } });
 	const pen = createPenController({ store, nextId: () => `id-${++id}` });
-	const selection = createSelectionController({ store });
+	const selection = createSelectionController({
+		store,
+		nextId: () => `copy-${++id}`,
+	});
 	const onCleared = vi.fn();
 	const actions = createEditorActions({
 		store,
@@ -123,5 +126,40 @@ describe('createEditorActions', () => {
 		expect(actions.deleteSelection()).toBe(false);
 		selection.end();
 		expect(actions.deleteSelection()).toBe(true);
+	});
+
+	it('duplicates, copies and pastes, restyles and mirrors, each as one undo step', () => {
+		const { store, actions, drawStroke } = setup();
+		drawStroke();
+		const count = () => store.getSnapshot().document.elements.length;
+
+		expect(actions.copy()).toBe(false);
+		actions.selectAll();
+		expect(actions.duplicate()).toBe(true);
+		expect(count()).toBe(2);
+		expect(actions.copy()).toBe(true);
+		expect(actions.paste()).toBe(true);
+		expect(count()).toBe(3);
+		expect(actions.restyle({ color: '#ff0000' })).toBe(true);
+		expect(actions.mirror('horizontal')).toBe(true);
+		expect(actions.cut()).toBe(true);
+		expect(count()).toBe(2);
+
+		for (let step = 0; step < 5; step++) actions.undo();
+		expect(count()).toBe(1);
+	});
+
+	it('ignores clipboard and style actions while a stroke is being drawn', () => {
+		const { pen, actions, drawStroke } = setup();
+		drawStroke();
+		actions.selectAll();
+		actions.copy();
+		pen.begin(sample(100, 0), style);
+
+		expect(actions.paste()).toBe(false);
+		expect(actions.duplicate()).toBe(false);
+		expect(actions.restyle({ width: 8 })).toBe(false);
+		expect(actions.mirror('vertical')).toBe(false);
+		pen.cancel();
 	});
 });

@@ -13,7 +13,8 @@ type PresetGroupProps<T extends string | number> = {
 	/** Groups the radio buttons, so arrow keys move between them. */
 	readonly name: string;
 	readonly options: readonly PresetOption<T>[];
-	readonly value: T;
+	/** `undefined` checks no choice, for example when selected strokes differ. */
+	readonly value: T | undefined;
 	readonly onChange: (value: T) => void;
 	/** Lays the choices out in a fixed number of columns instead of one wrapping row. */
 	readonly columns?: 2 | 4;
