@@ -15,7 +15,7 @@ import {
 	Scissors,
 	SquareDashed,
 } from 'lucide-react';
-import { useId, useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import type { EditorActions } from '../editor-actions';
 import { useEditorState } from '../hooks/use-editor-state';
 import type { Palette, WidthPreset } from '../pen-presets';
@@ -37,6 +37,8 @@ type SelectionSettingsProps = {
 	readonly actions: EditorActions;
 	/** Whether the platform uses ⌘ for shortcuts. */
 	readonly apple: boolean;
+	/** Id of the settings panel; the action bar at the selection opens it too. */
+	readonly panelId: string;
 };
 
 /** The button shows the shape a drag selects with. */
@@ -89,6 +91,7 @@ export function SelectionSettings({
 	selection,
 	actions,
 	apple,
+	panelId,
 }: SelectionSettingsProps) {
 	const {
 		tool,
@@ -101,7 +104,6 @@ export function SelectionSettings({
 	);
 	const document = useEditorState(store, (state) => state.document);
 	const [open, setOpen] = useState(false);
-	const panelId = useId();
 	// Cheap: one pass over the selected strokes, only while the panel renders.
 	const style = selectionStyle(document, ids);
 	const platform = apple ? 'apple' : 'other';

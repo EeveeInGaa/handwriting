@@ -33,7 +33,20 @@ export type SelectionOverlay =
 	/** A lasso in progress, drawn closed back to its start. */
 	| { readonly kind: 'path'; readonly points: readonly Point[] }
 	/** A rectangle in progress, or the frame around the selection. */
-	| { readonly kind: 'box'; readonly bounds: Bounds };
+	| {
+			readonly kind: 'box';
+			readonly bounds: Bounds;
+			/** The handles of the frame, while the selection can be rotated and scaled. */
+			readonly handles?: FrameHandles;
+	  };
+
+/** Round handles on the frame, and a stem from the frame to the rotation handle. */
+export type FrameHandles = {
+	readonly points: readonly Point[];
+	readonly stem: readonly [Point, Point];
+	/** Radius of each handle, in document units. */
+	readonly radius: number;
+};
 
 /**
  * Draws the stroke in progress on two stacked layers. The ink layer keeps the
@@ -66,10 +79,15 @@ export type LiveLayer = {
 	 */
 	drawMoving(strokes: readonly Stroke[], scratch: ScratchLayer): void;
 	/**
-	 * Draws a selection outline on the tail layer, after `draw`. `undefined`
-	 * leaves the layers alone; the next `draw` clears the outline.
+	 * Draws a selection outline on the tail layer, after `draw`, and its
+	 * handles filled with `handleFill`. `undefined` leaves the layers alone;
+	 * the next `draw` clears the outline.
 	 */
-	drawSelection(overlay: SelectionOverlay | undefined, color: string): void;
+	drawSelection(
+		overlay: SelectionOverlay | undefined,
+		color: string,
+		handleFill?: string,
+	): void;
 	/** Applies a new buffer size. The next `draw` repaints the whole stroke. */
 	setView(view: LayerView): void;
 };
@@ -100,6 +118,25 @@ export function createLiveLayer(ink: Context2D, tail: Context2D): LiveLayer {
 		tail.lineWidth = OUTLINE_WIDTH;
 		tail.strokeStyle = color;
 		tail.stroke();
+	}
+
+	/**
+	 * Solid stem and handles in the stroke style of the frame, so they read
+	 * as something to grab, not as part of the frame.
+	 */
+	function drawHandles(handles: FrameHandles, fill: string): void {
+		const [from, to] = handles.stem;
+		tail.beginPath();
+		tail.moveTo(from.x, from.y);
+		tail.lineTo(to.x, to.y);
+		tail.stroke();
+		for (const point of handles.points) {
+			tail.beginPath();
+			tail.arc(point.x, point.y, handles.radius, 0, 2 * Math.PI);
+			tail.fillStyle = fill;
+			tail.fill();
+			tail.stroke();
+		}
 	}
 
 	function reset(): void {
@@ -168,7 +205,7 @@ export function createLiveLayer(ink: Context2D, tail: Context2D): LiveLayer {
 			movingDrawn = true;
 		},
 
-		drawSelection(overlay, color) {
+		drawSelection(overlay, color, handleFill) {
 			if (overlay === undefined) return;
 			clear(tail);
 			tail.beginPath();
@@ -193,6 +230,9 @@ export function createLiveLayer(ink: Context2D, tail: Context2D): LiveLayer {
 			tail.setLineDash(SELECTION_DASH);
 			tail.stroke();
 			tail.setLineDash([]);
+			if (overlay.kind === 'box' && overlay.handles !== undefined) {
+				drawHandles(overlay.handles, handleFill ?? color);
+			}
 			tailDirty = true;
 		},
 

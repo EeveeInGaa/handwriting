@@ -119,7 +119,13 @@ describe('createEditorActions', () => {
 		drawStroke();
 		selection.begin(
 			{ x: 150, y: 100 },
-			{ shape: 'lasso', hitRadius: 8, dragThreshold: 4 },
+			{
+				shape: 'lasso',
+				hitRadius: 8,
+				dragThreshold: 4,
+				frame: { gap: 6, stem: 28, rotateSide: 'bottom' },
+				handleRadius: 16,
+			},
 		);
 
 		expect(actions.selectAll()).toBe(false);

@@ -4,10 +4,11 @@ import type {
 	PenController,
 	SelectionController,
 } from '@handwriting/core';
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import type { ClearedHint } from './cleared-hint';
 import { CanvasActions } from './components/CanvasActions';
 import { DrawingSurface } from './components/DrawingSurface';
+import { SelectionBar } from './components/SelectionBar';
 import { Tools } from './components/Tools';
 import type { EditorActions } from './editor-actions';
 import type { FingerTapDetector } from './input/finger-taps';
@@ -52,6 +53,7 @@ export function App({
 	apple,
 }: AppProps) {
 	const mainRef = useRef<HTMLElement>(null);
+	const selectionPanelId = useId();
 	const hand = useSyncExternalStore(
 		preferences.subscribe,
 		() => preferences.getSnapshot().hand,
@@ -105,17 +107,29 @@ export function App({
 					selection={selection}
 					actions={actions}
 					apple={apple}
+					selectionPanelId={selectionPanelId}
 				/>
 			</div>
 			<div className="canvas-frame min-w-0 flex-1 py-4">
-				<DrawingSurface
-					store={store}
-					pen={pen}
-					eraser={eraser}
-					selection={selection}
-					taps={taps}
-					preferences={preferences}
-				/>
+				{/* The bar lies over the paper but outside it, so its contacts never reach the surface. */}
+				<div className="canvas-square relative">
+					<DrawingSurface
+						store={store}
+						pen={pen}
+						eraser={eraser}
+						selection={selection}
+						taps={taps}
+						preferences={preferences}
+					/>
+					<SelectionBar
+						store={store}
+						selection={selection}
+						preferences={preferences}
+						actions={actions}
+						palette={palette}
+						panelId={selectionPanelId}
+					/>
+				</div>
 			</div>
 			<div className="grid w-16 shrink-0 place-items-center">
 				<CanvasActions

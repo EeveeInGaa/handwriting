@@ -225,6 +225,41 @@ describe('createLiveLayer', () => {
 		);
 	});
 
+	it('draws the handles of a frame solid, filled, with the stem to the rotation handle', () => {
+		const { tail, layer } = setup();
+
+		layer.drawSelection(
+			{
+				kind: 'box',
+				bounds: { minX: 10, minY: 20, maxX: 30, maxY: 40 },
+				handles: {
+					points: [
+						{ x: 10, y: 20 },
+						{ x: 20, y: 60 },
+					],
+					stem: [
+						{ x: 20, y: 40 },
+						{ x: 20, y: 60 },
+					],
+					radius: 3,
+				},
+			},
+			'#000000',
+			'#ffffff',
+		);
+
+		expect(tail.calls).toContain('arc(10,20,3,0,6.283185307179586)');
+		expect(tail.calls).toContain('moveTo(20,40)');
+		expect(tail.calls.filter((call) => call.startsWith('fill('))).toHaveLength(
+			2,
+		);
+		expect(tail.fillStyle).toBe('#ffffff');
+		expect(tail.calls.at(-1)).toBe('stroke()');
+		expect(tail.calls.indexOf('setLineDash()')).toBeLessThan(
+			tail.calls.indexOf('moveTo(20,40)'),
+		);
+	});
+
 	it('closes a lasso back to its start', () => {
 		const { tail, layer } = setup();
 

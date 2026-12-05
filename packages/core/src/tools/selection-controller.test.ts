@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { createEditorStore } from '../editor-store';
 import { documentWith, fixedClock, STYLE, sequentialIds } from '../fixtures';
 import type { InkSample, Stroke } from '../model';
+import { CANVAS_SIZE } from '../model';
+import { selectionBounds } from '../select';
+import { MIN_SELECTION_SIZE } from '../selection-transform';
 import type { SelectionGestureSettings } from './selection-controller';
 import { createSelectionController } from './selection-controller';
 
@@ -18,6 +21,8 @@ const LASSO: SelectionGestureSettings = {
 	shape: 'lasso',
 	hitRadius: 8,
 	dragThreshold: 4,
+	frame: { gap: 6, stem: 24, rotateSide: 'top' },
+	handleRadius: 12,
 };
 const RECTANGLE: SelectionGestureSettings = { ...LASSO, shape: 'rectangle' };
 
@@ -289,5 +294,117 @@ describe('editing a selection', () => {
 			store.getSnapshot().document.elements.map((each) => each.style.width),
 		).toEqual([STYLE.width, STYLE.width]);
 		expect(store.getSnapshot().canUndo).toBe(false);
+	});
+
+	describe('handles', () => {
+		/** Both strokes selected: ink from about (98, 98) to (202, 202). */
+		function selectedSetup() {
+			const context = setup();
+			context.selection.selectAll();
+			const bounds = () =>
+				selectionBounds(
+					context.store.getSnapshot().document,
+					context.selection.getSnapshot().ids,
+				);
+			return { ...context, bounds };
+		}
+
+		it('dragging a corner scales the selection around the opposite corner, as one undo step', () => {
+			const { store, selection, bounds } = selectedSetup();
+			const before = bounds();
+
+			selection.begin({ x: 208, y: 208 }, LASSO);
+			selection.move([{ x: 306, y: 306 }]);
+			expect(selection.getLive()).toMatchObject({
+				kind: 'transform',
+				handle: 'se',
+			});
+			expect(store.getSnapshot().document.elements[0]?.style.width).toBe(
+				STYLE.width,
+			);
+			expect(selection.end()).toBe(true);
+
+			const after = bounds();
+			expect(after?.minX).toBeCloseTo(before?.minX ?? 0);
+			expect(after?.minY).toBeCloseTo(before?.minY ?? 0);
+			expect(after?.maxX).toBeGreaterThan(290);
+			const width = store.getSnapshot().document.elements[0]?.style.width;
+			expect(width).toBeGreaterThan(STYLE.width * 1.8);
+
+			store.undo();
+			expect(bounds()).toEqual(before);
+			expect(store.getSnapshot().canUndo).toBe(false);
+		});
+
+		it('scaling stops where the selection would leave the canvas', () => {
+			const { store, selection } = selectedSetup();
+			selection.begin({ x: 208, y: 208 }, LASSO);
+			selection.move([{ x: 5000, y: 5000 }]);
+			selection.end();
+			for (const element of store.getSnapshot().document.elements) {
+				for (const sample of element.samples) {
+					expect(sample.x).toBeLessThanOrEqual(CANVAS_SIZE + 1e-9);
+					expect(sample.y).toBeLessThanOrEqual(CANVAS_SIZE + 1e-9);
+				}
+			}
+		});
+
+		it('scaling down stops at the smallest selection size', () => {
+			const { selection, bounds } = selectedSetup();
+			selection.begin({ x: 208, y: 208 }, LASSO);
+			selection.move([{ x: 0, y: 0 }]);
+			selection.end();
+			const after = bounds();
+			const longer = Math.max(
+				(after?.maxX ?? 0) - (after?.minX ?? 0),
+				(after?.maxY ?? 0) - (after?.minY ?? 0),
+			);
+			expect(longer).toBeGreaterThanOrEqual(MIN_SELECTION_SIZE - 1e-9);
+		});
+
+		it('dragging the handle on the stem rotates the selection around its middle', () => {
+			const { store, selection, firstSample } = selectedSetup();
+			// The stem is above the frame; dragging to the right of the middle is a quarter turn.
+			selection.begin({ x: 150, y: 68 }, LASSO);
+			selection.move([{ x: 240, y: 150 }]);
+			selection.end();
+
+			// The top stroke ran left to right at y = 100; now it runs top to bottom at x = 200.
+			const first = firstSample('top');
+			expect(first?.x).toBeCloseTo(200);
+			expect(first?.y).toBeCloseTo(100);
+			expect(store.getSnapshot().document.elements[0]?.style.width).toBe(
+				STYLE.width,
+			);
+		});
+
+		it('a rotation close to a quarter turn snaps onto it', () => {
+			const { selection, firstSample } = selectedSetup();
+			const angle = (87 * Math.PI) / 180 - Math.PI / 2;
+			selection.begin({ x: 150, y: 68 }, LASSO);
+			selection.move([
+				{ x: 150 + 90 * Math.cos(angle), y: 150 + 90 * Math.sin(angle) },
+			]);
+			selection.end();
+			expect(firstSample('top')?.x).toBeCloseTo(200);
+		});
+
+		it('a tap on a handle keeps the selection and the document', () => {
+			const { store, selection, selected } = selectedSetup();
+			selection.begin({ x: 150, y: 68 }, LASSO);
+			expect(selection.end()).toBe(false);
+			expect(selected()).toEqual(['top', 'bottom']);
+			expect(store.getSnapshot().canUndo).toBe(false);
+		});
+
+		it('cancelling a rotation leaves the document as it was', () => {
+			const { store, selection } = selectedSetup();
+			const document = store.getSnapshot().document;
+			selection.begin({ x: 150, y: 68 }, LASSO);
+			selection.move([{ x: 240, y: 150 }]);
+			selection.cancel();
+			expect(store.getSnapshot().document).toBe(document);
+			expect(selection.getLive()).toBeUndefined();
+		});
 	});
 });

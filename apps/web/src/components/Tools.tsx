@@ -15,6 +15,8 @@ type ToolsProps = {
 	readonly actions: EditorActions;
 	/** Whether the platform uses ⌘ for shortcuts. */
 	readonly apple: boolean;
+	/** Id of the selection settings panel, which the action bar opens too. */
+	readonly selectionPanelId: string;
 };
 
 /** The tools, stacked beside the canvas on the side of the free hand. */
@@ -25,6 +27,7 @@ export function Tools({
 	selection,
 	actions,
 	apple,
+	selectionPanelId,
 }: ToolsProps) {
 	return (
 		<fieldset
@@ -40,6 +43,7 @@ export function Tools({
 				selection={selection}
 				actions={actions}
 				apple={apple}
+				panelId={selectionPanelId}
 			/>
 		</fieldset>
 	);

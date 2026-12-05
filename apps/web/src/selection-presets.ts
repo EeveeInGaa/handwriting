@@ -1,4 +1,5 @@
 import type {
+	FrameLayout,
 	SelectionGestureSettings,
 	SelectionShape,
 } from '@handwriting/core';
@@ -28,14 +29,44 @@ export const HIT_RADIUS_POINTS = 8;
 /** How far a contact must move before it drags instead of tapping, in screen points. */
 export const DRAG_THRESHOLD_POINTS = 4;
 
+/** Space between the selected ink and the frame around it, in screen points. */
+export const FRAME_GAP_POINTS = 6;
+
+/** Length of the stem that holds the rotation handle away from the frame, in screen points. */
+export const ROTATE_STEM_POINTS = 28;
+
+/** Radius of a drawn handle, in screen points. */
+export const HANDLE_RADIUS_POINTS = 6;
+
+/**
+ * How far from a handle a contact still grabs it, in screen points: larger
+ * than the drawn handle, so a fingertip finds it.
+ */
+export const HANDLE_HIT_POINTS = 16;
+
+/** Where the frame and its handles sit around the ink, in document units. */
+export function frameLayout(
+	unitsPerPixel: number,
+	rotateSide: FrameLayout['rotateSide'],
+): FrameLayout {
+	return {
+		gap: FRAME_GAP_POINTS * unitsPerPixel,
+		stem: ROTATE_STEM_POINTS * unitsPerPixel,
+		rotateSide,
+	};
+}
+
 /** The settings of a selection gesture in document units, for the zoom of the gesture. */
 export function selectionGesture(
 	preferences: SelectionPreferences,
 	unitsPerPixel: number,
+	rotateSide: FrameLayout['rotateSide'],
 ): SelectionGestureSettings {
 	return {
 		shape: preferences.shape,
 		hitRadius: HIT_RADIUS_POINTS * unitsPerPixel,
 		dragThreshold: DRAG_THRESHOLD_POINTS * unitsPerPixel,
+		frame: frameLayout(unitsPerPixel, rotateSide),
+		handleRadius: HANDLE_HIT_POINTS * unitsPerPixel,
 	};
 }

@@ -14,6 +14,7 @@ export type {
 export { createEditorStore } from './editor-store';
 export type { Clock, IdGenerator } from './environment';
 export type { EraserMode } from './erase';
+export type { Affine } from './geometry/affine';
 export { CANVAS_BOUNDS } from './geometry/bounds';
 export type { Bounds, Point } from './geometry/types';
 export { HISTORY_LIMIT } from './history';
@@ -35,6 +36,13 @@ export type {
 	StyleChange,
 } from './selection-edits';
 export { selectionStyle } from './selection-edits';
+export type {
+	FrameLayout,
+	SelectionFrame,
+	SelectionHandle,
+	SelectionTransform,
+} from './selection-transform';
+export { handleAt, selectionFrame } from './selection-transform';
 export type { SerializeResult } from './serialization';
 export { parseDocument, serializeDocument } from './serialization';
 export { getStrokeBounds } from './stroke-bounds';

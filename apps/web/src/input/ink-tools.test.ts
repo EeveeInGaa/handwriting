@@ -150,7 +150,11 @@ describe('selectionTool', () => {
 			store,
 			nextId: () => 'copy',
 		});
-		const tool = selectionTool(selection, () => ({ shape: 'lasso' }));
+		const tool = selectionTool(
+			selection,
+			() => ({ shape: 'lasso' }),
+			() => 'bottom',
+		);
 		return { selection, tool };
 	}
 
@@ -175,6 +179,20 @@ describe('selectionTool', () => {
 		expect(selection.getLive()).toBeUndefined();
 		tool.move([sample(160, 100)], []);
 		expect(selection.getLive()).toBeDefined();
+		tool.cancel();
+	});
+
+	it('grabs the rotation handle on the side it is given, in screen points', () => {
+		const { selection, tool } = setup();
+		selection.selectAll();
+
+		// Frame 6 points below the ink, the stem 28 points further down.
+		tool.begin(sample(150, 135), 1);
+		tool.move([sample(200, 150)], []);
+		expect(selection.getLive()).toMatchObject({
+			kind: 'transform',
+			handle: 'rotate',
+		});
 		tool.cancel();
 	});
 });

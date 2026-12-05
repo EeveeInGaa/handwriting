@@ -2,12 +2,19 @@ import type {
 	Bounds,
 	EditorStore,
 	EraserController,
+	FrameLayout,
 	InkDocument,
 	PenController,
 	Point,
 	SelectionController,
+	SelectionHandle,
 } from '@handwriting/core';
-import { CANVAS_SIZE, selectionBounds } from '@handwriting/core';
+import {
+	CANVAS_SIZE,
+	handleAt,
+	selectionBounds,
+	selectionFrame,
+} from '@handwriting/core';
 import { useEffect, useRef } from 'react';
 import type { LayerView } from '../canvas/layer-view';
 import { layerView } from '../canvas/layer-view';
@@ -21,6 +28,13 @@ import { eraserTool, penTool, selectionTool } from '../input/ink-tools';
 import type { PointerHover } from '../input/pointer-adapter';
 import { attachPointerAdapter } from '../input/pointer-adapter';
 import type { PreferencesStore } from '../preferences-store';
+import { rotateSide } from '../selection-bar';
+import {
+	FRAME_GAP_POINTS,
+	frameLayout,
+	HANDLE_HIT_POINTS,
+	HANDLE_RADIUS_POINTS,
+} from '../selection-presets';
 import { strings } from '../strings';
 
 type DrawingSurfaceProps = {
@@ -54,8 +68,14 @@ type SurfaceElements = {
 	readonly tailCanvas: HTMLCanvasElement;
 };
 
-/** Space between the selected ink and the frame around it, in screen points. */
-const SELECTION_FRAME_GAP = 6;
+/** The cursor over each handle: diagonal arrows on the corners, a hand on the rotation handle. */
+const HANDLE_CURSORS: Record<SelectionHandle, string> = {
+	nw: 'nwse-resize',
+	se: 'nwse-resize',
+	ne: 'nesw-resize',
+	sw: 'nesw-resize',
+	rotate: 'grab',
+};
 
 function grow(bounds: Bounds, amount: number): Bounds {
 	return {
@@ -96,7 +116,11 @@ function mountSurface(
 	const tools = {
 		pen: penTool(pen, () => preferences.getSnapshot().pen),
 		eraser: eraserTool(eraser, () => preferences.getSnapshot().eraser),
-		select: selectionTool(selection, () => preferences.getSnapshot().selection),
+		select: selectionTool(
+			selection,
+			() => preferences.getSnapshot().selection,
+			(scale) => layoutFor(scale).rotateSide,
+		),
 	};
 	const staticContext = context2d(staticCanvas);
 	// Never shown: translucent strokes are drawn here before they are blended in.
@@ -123,8 +147,26 @@ function mountSurface(
 	/** Whether the static layer leaves out the selection, because it is being moved. */
 	let drawnWithoutSelection = false;
 
+	/** Whether the selection is being moved, rotated or scaled, so the live layer shows it. */
 	function moving(): boolean {
-		return selection.getLive()?.kind === 'move';
+		const kind = selection.getLive()?.kind;
+		return kind === 'move' || kind === 'transform';
+	}
+
+	function currentBounds(): Bounds | undefined {
+		return selectionBounds(
+			store.getSnapshot().document,
+			selection.getSnapshot().ids,
+		);
+	}
+
+	/** The frame layout at a zoom, with the rotation handle on the side the action bar leaves free. */
+	function layoutFor(scale: number): FrameLayout {
+		const bounds = currentBounds();
+		return frameLayout(
+			scale,
+			bounds === undefined ? 'bottom' : rotateSide(bounds, scale),
+		);
 	}
 
 	/** While the selection moves, the live layer shows it, so the static layer leaves it out. */
@@ -151,7 +193,9 @@ function mountSurface(
 
 	/**
 	 * The dashed outline of a selection gesture, or the frame around the
-	 * selection where it is. During a move, the layer that holds it is shifted.
+	 * selection where it is, with its handles while no gesture runs. While the
+	 * selection moves, rotates or scales, the layer that holds the frame is
+	 * transformed and the handles are left out.
 	 */
 	function selectionOverlay(): SelectionOverlay | undefined {
 		if (preferences.getSnapshot().tool !== 'select') return undefined;
@@ -160,36 +204,59 @@ function mountSurface(
 		if (live?.kind === 'rectangle') {
 			return { kind: 'box', bounds: boxBetween(live.from, live.to) };
 		}
-		const bounds = selectionBounds(
-			store.getSnapshot().document,
-			selection.getSnapshot().ids,
-		);
+		const bounds = currentBounds();
 		if (bounds === undefined) return undefined;
+		const frame = grow(bounds, FRAME_GAP_POINTS * unitsPerPixel);
+		if (live !== undefined) return { kind: 'box', bounds: frame };
+		const { handles, stemBase } = selectionFrame(
+			bounds,
+			layoutFor(unitsPerPixel),
+		);
 		return {
 			kind: 'box',
-			bounds: grow(bounds, SELECTION_FRAME_GAP * unitsPerPixel),
+			bounds: frame,
+			handles: {
+				points: Object.values(handles),
+				stem: [stemBase, handles.rotate],
+				radius: HANDLE_RADIUS_POINTS * unitsPerPixel,
+			},
 		};
 	}
 
-	/** The selection tool shows the system cursor; over the selection, one that says it can move. */
+	/**
+	 * The selection tool shows the system cursor: over a handle one that
+	 * says how it transforms, over the selection one that says it can move.
+	 */
 	function updateCursor(): void {
 		let cursor = '';
-		if (moving()) {
+		const live = selection.getLive();
+		if (live?.kind === 'move') {
 			cursor = 'move';
+		} else if (live?.kind === 'transform') {
+			cursor =
+				live.handle === 'rotate' ? 'grabbing' : HANDLE_CURSORS[live.handle];
 		} else if (preferences.getSnapshot().tool === 'select') {
-			const bounds = selectionBounds(
-				store.getSnapshot().document,
-				selection.getSnapshot().ids,
-			);
+			const bounds = currentBounds();
 			const point = hover?.point;
-			const over =
-				bounds !== undefined &&
-				point !== undefined &&
-				point.x >= bounds.minX &&
-				point.x <= bounds.maxX &&
-				point.y >= bounds.minY &&
-				point.y <= bounds.maxY;
-			cursor = over ? 'move' : 'default';
+			cursor = 'default';
+			if (bounds !== undefined && point !== undefined) {
+				const scale = hover?.unitsPerPixel ?? unitsPerPixel;
+				const handle = handleAt(
+					bounds,
+					layoutFor(scale),
+					point,
+					HANDLE_HIT_POINTS * scale,
+				);
+				if (handle !== undefined) cursor = HANDLE_CURSORS[handle];
+				else if (
+					point.x >= bounds.minX &&
+					point.x <= bounds.maxX &&
+					point.y >= bounds.minY &&
+					point.y <= bounds.maxY
+				) {
+					cursor = 'move';
+				}
+			}
 		}
 		surface.style.cursor = cursor;
 	}
@@ -202,13 +269,15 @@ function mountSurface(
 	}
 
 	/**
-	 * A frame of a move. The first one draws the selection and its frame on
-	 * the live layer, where they are; every frame shifts the layer with a CSS
-	 * transform, which the compositor applies without redrawing anything, so
-	 * the cost of a frame does not grow with the selection. The shift is
-	 * rounded to device pixels, so the ink stays sharp while it moves.
+	 * A frame of a move, a rotation or a scaling. The first one draws the
+	 * selection and its frame on the live layer, where they are; every frame
+	 * transforms the layer with CSS, which the compositor applies without
+	 * redrawing anything, so the cost of a frame does not grow with the
+	 * selection. A shift is rounded to device pixels, so the ink stays sharp
+	 * while it moves. A rotation or scaling uses the matrix the document gets
+	 * on release, with its translation converted from units to CSS pixels.
 	 */
-	function drawMove(offset: Point): void {
+	function drawMove(transform: string): void {
 		if (!moveDrawn) {
 			const { ids } = selection.getSnapshot();
 			const strokes = store
@@ -220,15 +289,25 @@ function mountSurface(
 			liveLayer.drawSelection(selectionOverlay(), selectionColor);
 			moveDrawn = true;
 		}
+		live.style.transform = transform;
+	}
+
+	function shift(offset: Point): string {
 		const toCss = (units: number) =>
 			Math.round(units * view.pixelsPerUnit) / pixelRatio;
-		live.style.transform = `translate(${toCss(offset.x)}px, ${toCss(offset.y)}px)`;
+		return `translate(${toCss(offset.x)}px, ${toCss(offset.y)}px)`;
 	}
 
 	function drawLive(): void {
 		const gesture = selection.getLive();
 		if (gesture?.kind === 'move') {
-			drawMove(gesture.offset);
+			drawMove(shift(gesture.offset));
+			return;
+		}
+		if (gesture?.kind === 'transform') {
+			const { a, b, c, d, e, f } = gesture.transform.matrix;
+			const css = 1 / unitsPerPixel;
+			drawMove(`matrix(${a}, ${b}, ${c}, ${d}, ${e * css}, ${f * css})`);
 			return;
 		}
 		if (moveDrawn) {
@@ -248,7 +327,7 @@ function mountSurface(
 		liveLayer.draw(stroke);
 		liveLayer.drawEraser(outline, outlineColor);
 		liveLayer.drawHover(tip, outlineColor);
-		liveLayer.drawSelection(overlay, selectionColor);
+		liveLayer.drawSelection(overlay, selectionColor, colors.paper);
 	}
 
 	let frame = 0;
@@ -358,7 +437,9 @@ function mountSurface(
  * static layer (paper and committed strokes) and the two canvases of the live
  * layer. The system cursor is hidden over it: the live layer draws the tip of
  * the active tool in its place. It clips its content, so the live layer,
- * shifted while a selection moves, never shows beyond the paper.
+ * transformed while a selection moves, rotates or scales, never shows beyond
+ * the paper. It fills its parent, which sizes it and can hold overlays that
+ * must not receive its pointer events.
  */
 export function DrawingSurface({
 	store,
@@ -399,13 +480,16 @@ export function DrawingSurface({
 			ref={surfaceRef}
 			role="img"
 			aria-label={strings.canvasLabel}
-			className="canvas-square ink-surface relative cursor-none overflow-hidden bg-paper shadow-md ring-1 ring-edge"
+			className="ink-surface absolute inset-0 cursor-none overflow-hidden bg-paper shadow-md ring-1 ring-edge"
 		>
 			<canvas
 				ref={staticRef}
 				className="pointer-events-none absolute inset-0 size-full"
 			/>
-			<div ref={liveRef} className="pointer-events-none absolute inset-0">
+			<div
+				ref={liveRef}
+				className="pointer-events-none absolute inset-0 origin-top-left"
+			>
 				<canvas ref={inkRef} className="absolute inset-0 size-full" />
 				<canvas ref={tailRef} className="absolute inset-0 size-full" />
 			</div>

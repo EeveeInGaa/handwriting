@@ -39,8 +39,9 @@ Details, priorities and status: [docs/features.md](docs/features.md).
 - [x] Select all and deselect
 - [x] Duplicate, copy and paste
 - [x] Edit style of the selection
-- [ ] Rotate and scale with handles
+- [x] Rotate and scale with handles
 - [x] Mirror horizontally and vertically
+- [x] Action bar at the selection
 
 **Canvas**
 

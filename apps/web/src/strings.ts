@@ -27,6 +27,8 @@ export const strings = {
 	deleteSelection: 'Delete selection',
 	deleteKey: 'Delete',
 	selectionActions: 'Edit selection',
+	selectionBar: 'Selection actions',
+	moreSelectionActions: 'More selection actions',
 	duplicate: 'Duplicate',
 	copy: 'Copy',
 	cut: 'Cut',

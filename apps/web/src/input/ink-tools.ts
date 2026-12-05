@@ -1,5 +1,6 @@
 import type {
 	EraserController,
+	FrameLayout,
 	InkSample,
 	LiveEraser,
 	PenController,
@@ -106,14 +107,20 @@ export function eraserTool(
  * The selection tool with its shape, read when a gesture begins. Tolerances
  * are in screen points and converted with the zoom of the gesture. Predicted
  * points are left out: a lasso or a move follows only where the pointer was.
+ * `rotateSide` tells which edge of the frame holds the rotation handle, the
+ * one the action bar leaves free.
  */
 export function selectionTool(
 	selection: SelectionController,
 	settings: () => SelectionPreferences,
+	rotateSide: (unitsPerPixel: number) => FrameLayout['rotateSide'],
 ): InkTool {
 	return {
 		begin: (sample, unitsPerPixel) =>
-			selection.begin(sample, selectionGesture(settings(), unitsPerPixel)),
+			selection.begin(
+				sample,
+				selectionGesture(settings(), unitsPerPixel, rotateSide(unitsPerPixel)),
+			),
 		move: (samples) => selection.move(samples),
 		end: () => selection.end(),
 		cancel: () => selection.cancel(),
