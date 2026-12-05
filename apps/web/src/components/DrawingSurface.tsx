@@ -37,6 +37,7 @@ import {
 	frameLayout,
 	HANDLE_HIT_POINTS,
 	HANDLE_RADIUS_POINTS,
+	SNAP_MARK_POINTS,
 } from '../selection-presets';
 import { strings } from '../strings';
 
@@ -341,6 +342,11 @@ function mountSurface(
 		const overlay = selectionOverlay();
 		if (overlay !== undefined) live.style.opacity = '1';
 		liveLayer.draw(stroke);
+		liveLayer.drawSnap(
+			stroke?.snap,
+			SNAP_MARK_POINTS * unitsPerPixel,
+			selectionColor,
+		);
 		liveLayer.drawEraser(outline, outlineColor);
 		liveLayer.drawHover(tip, outlineColor);
 		liveLayer.drawSelection(

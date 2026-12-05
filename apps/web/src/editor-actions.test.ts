@@ -130,6 +130,7 @@ describe('createEditorActions', () => {
 				dragThreshold: 4,
 				frame: { gap: 6, stem: 28, rotateSide: 'bottom' },
 				handleRadius: 16,
+				snapRadius: 8,
 			},
 		);
 

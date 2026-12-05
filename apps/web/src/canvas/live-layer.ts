@@ -88,6 +88,12 @@ export type LiveLayer = {
 		color: string,
 		handleFill?: string,
 	): void;
+	/**
+	 * Marks where the end of a straight line snapped to with a ring of
+	 * `radius` on the tail layer, after `draw`. `undefined` leaves the layers
+	 * alone; the next `draw` clears the ring.
+	 */
+	drawSnap(point: Point | undefined, radius: number, color: string): void;
 	/** Applies a new buffer size. The next `draw` repaints the whole stroke. */
 	setView(view: LayerView): void;
 };
@@ -169,6 +175,12 @@ export function createLiveLayer(ink: Context2D, tail: Context2D): LiveLayer {
 			}
 			clear(tail);
 			drawPolyline(tail, live.tail, width, color);
+			tailDirty = true;
+		},
+
+		drawSnap(point, radius, color) {
+			if (point === undefined) return;
+			outline(point, radius, color);
 			tailDirty = true;
 		},
 

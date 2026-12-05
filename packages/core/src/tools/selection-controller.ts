@@ -34,6 +34,8 @@ import {
 	strokesHull,
 	transformCommand,
 } from '../selection-transform';
+import type { GridSnap } from '../snap';
+import { centerlineBounds, gridSnapOf, snapOffset } from '../snap';
 
 /** How a drag outside the selection selects: along a free path or with a rectangle. */
 export type SelectionShape = 'lasso' | 'rectangle';
@@ -55,6 +57,8 @@ export type SelectionGestureSettings = {
 	readonly frame: FrameLayout;
 	/** How far from a handle a contact still grabs it, in document units. */
 	readonly handleRadius: number;
+	/** How close an edge of a moving selection snaps to the grid, in document units. */
+	readonly snapRadius: number;
 };
 
 /** What the live layer draws for a selection gesture in progress. */
@@ -162,6 +166,10 @@ type Gesture = {
 	readonly lasso: Point[];
 	/** What must stay on the canvas while moving, computed once when the drag starts. */
 	extent: Bounds | undefined;
+	/** The edges that snap to the grid while moving: bounds of the centerlines, computed with `extent`. */
+	snapBounds: Bounds | undefined;
+	/** The grid of the page, read with `extent`. */
+	grid: GridSnap;
 };
 
 function isUsable(point: Point): boolean {
@@ -329,16 +337,21 @@ export function createSelectionController(
 		}
 		if (current.onSelection) {
 			if (current.live === undefined) {
-				current.extent = selectionExtent(
-					store.getSnapshot().document,
-					snapshot.ids,
+				const { document } = store.getSnapshot();
+				current.extent = selectionExtent(document, snapshot.ids);
+				current.snapBounds = centerlineBounds(
+					selectedStrokes(document, snapshot.ids),
 				);
+				current.grid = gridSnapOf(document.paper.pattern);
 			}
-			const offset = clampOffset(current.extent, {
-				x: point.x - start.x,
-				y: point.y - start.y,
-			});
-			return { kind: 'move', offset };
+			// Snapped first, then kept on the canvas: the edge wins over the grid.
+			const snapped = snapOffset(
+				current.snapBounds,
+				{ x: point.x - start.x, y: point.y - start.y },
+				current.grid,
+				settings.snapRadius,
+			);
+			return { kind: 'move', offset: clampOffset(current.extent, snapped) };
 		}
 		if (settings.shape === 'rectangle') {
 			return { kind: 'rectangle', from: start, to: point };
@@ -382,6 +395,8 @@ export function createSelectionController(
 				live: undefined,
 				lasso: [point],
 				extent: undefined,
+				snapBounds: undefined,
+				grid: 'none',
 			};
 			notify();
 		},

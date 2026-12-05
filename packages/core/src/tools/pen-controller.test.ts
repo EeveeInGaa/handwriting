@@ -488,6 +488,93 @@ describe('createPenController', () => {
 			expect(changes).toEqual([]);
 			expect(pen.getLive()?.tail).toHaveLength(2);
 		});
+
+		describe('snapping the ends', () => {
+			/** A slightly wavy stroke between two points, so nothing is straight by accident. */
+			function between(
+				from: [number, number],
+				to: [number, number],
+			): InkSample[] {
+				return Array.from({ length: 41 }, (_, i) => {
+					const t = i / 40;
+					const wobble = i === 0 || i === 40 ? 0 : Math.sin(i) * 3;
+					return sample(
+						from[0] + (to[0] - from[0]) * t,
+						from[1] + (to[1] - from[1]) * t + wobble,
+						i * 4,
+					);
+				});
+			}
+
+			function straightOn(
+				paper: 'blank' | 'lines' | 'squares',
+				input: InkSample[],
+				others: Stroke[] = [],
+			) {
+				const { store, pen, timers, elements } = setup();
+				store.execute({
+					type: 'change-elements',
+					removed: [],
+					added: others.map((element, index) => ({ index, element })),
+				});
+				store.setPaper({ pattern: paper });
+				draw(pen, input);
+				timers.advance(holdDelay);
+				const live = pen.getLive();
+				pen.end();
+				return { live, line: elements().at(-1) };
+			}
+
+			it('snaps both ends to grid crossings and marks the end', () => {
+				const { live, line } = straightOn(
+					'squares',
+					between([98, 286], [322, 290]),
+				);
+
+				expect(live?.tail).toEqual([
+					{ x: 96, y: 288 },
+					{ x: 320, y: 288 },
+				]);
+				expect(live?.snap).toEqual({ x: 320, y: 288 });
+				expect(line?.samples.map(({ x, y }) => ({ x, y }))).toEqual(live?.tail);
+			});
+
+			it('on lines moves both ends onto their rows', () => {
+				const { live } = straightOn('lines', between([98, 286], [322, 290]));
+
+				expect(live?.tail).toEqual([
+					{ x: 98, y: 288 },
+					{ x: 322, y: 288 },
+				]);
+			});
+
+			it('on blank paper only snaps the angle', () => {
+				const { live } = straightOn('blank', between([98, 286], [322, 290]));
+
+				expect(live?.snap).toBeUndefined();
+				expect(live?.tail[1]?.y).toBeCloseTo(286, 9);
+			});
+
+			it('snaps the end to the end of another stroke before the grid', () => {
+				const other: Stroke = {
+					type: 'stroke',
+					id: 'other',
+					samples: [
+						{ x: 500, y: 500, time: 0, pressure: 0.5 },
+						{ x: 324, y: 293, time: 10, pressure: 0.5 },
+					],
+					style: { ...STYLE, smoothing: 0 },
+				};
+				const { live, line } = straightOn(
+					'squares',
+					between([98, 286], [322, 290]),
+					[other],
+				);
+
+				expect(live?.snap).toEqual({ x: 324, y: 293 });
+				expect(line?.samples.at(-1)).toMatchObject({ x: 324, y: 293 });
+			});
+		});
 	});
 });
 

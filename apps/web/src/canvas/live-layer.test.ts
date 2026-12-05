@@ -199,6 +199,44 @@ describe('createLiveLayer', () => {
 		expect(tail.calls).not.toContain('fill()');
 	});
 
+	it('rings the point a straight line snapped to, over the line, and clears it on the next frame', () => {
+		const { tail, layer } = setup();
+
+		layer.draw(
+			live(
+				[],
+				[
+					{ x: 10, y: 10 },
+					{ x: 64, y: 32 },
+				],
+			),
+		);
+		layer.drawSnap({ x: 64, y: 32 }, 5, '#2563d9');
+
+		expect(tail.calls.at(-1)).toBe('stroke()');
+		expect(tail.calls).toContain(`arc(64,32,5,0,${2 * Math.PI})`);
+		expect(tail.strokeStyle).toBe('#2563d9');
+		tail.calls.length = 0;
+		layer.draw(
+			live(
+				[],
+				[
+					{ x: 10, y: 10 },
+					{ x: 70, y: 32 },
+				],
+			),
+		);
+		expect(tail.calls).not.toContain(`arc(64,32,5,0,${2 * Math.PI})`);
+	});
+
+	it('draws no ring when the line did not snap', () => {
+		const { tail, layer } = setup();
+
+		layer.drawSnap(undefined, 5, '#2563d9');
+
+		expect(tail.calls).toEqual([]);
+	});
+
 	it('leaves the layers alone when nothing hovers', () => {
 		const { tail, layer } = setup();
 

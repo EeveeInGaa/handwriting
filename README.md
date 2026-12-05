@@ -24,6 +24,7 @@ Details, priorities and status: [docs/features.md](docs/features.md).
 - [x] Smoothing presets (off, light, medium, strong)
 - [x] Opacity presets
 - [x] Straight line on hold
+- [x] Straight-line ends snap to stroke ends
 - [ ] Pressure and tilt capture
 
 **Eraser**
@@ -50,7 +51,7 @@ Details, priorities and status: [docs/features.md](docs/features.md).
 - [x] Palm rejection (pen beats touch, pen-only mode)
 - [x] Paper backgrounds (blank, lines, square grid, dot grid) and paper color
 - [ ] Zoom and pan
-- [ ] Snap to grid
+- [x] Snap to grid
 
 **General**
 

@@ -23,6 +23,7 @@ const LASSO: SelectionGestureSettings = {
 	dragThreshold: 4,
 	frame: { gap: 6, stem: 24, rotateSide: 'top' },
 	handleRadius: 12,
+	snapRadius: 8,
 };
 const RECTANGLE: SelectionGestureSettings = { ...LASSO, shape: 'rectangle' };
 
@@ -112,6 +113,24 @@ describe('selection controller', () => {
 		expect(store.getSnapshot().document.elements).toEqual(before.elements);
 		expect(selected()).toEqual(['top', 'bottom']);
 		expect(store.getSnapshot().canUndo).toBe(false);
+	});
+
+	it('a moving selection snaps an edge to the grid the paper shows', () => {
+		const { store, selection } = setup();
+		const offsetOn = (pattern: 'squares' | 'lines' | 'blank') => {
+			store.setPaper({ pattern });
+			selection.selectAll();
+			selection.begin({ x: 150, y: 100 }, LASSO);
+			// Centerline edges move to x 95 / 195 and y 130 / 230.
+			selection.move([{ x: 145, y: 130 }]);
+			const live = selection.getLive();
+			selection.cancel();
+			return live?.kind === 'move' ? live.offset : undefined;
+		};
+
+		expect(offsetOn('squares')).toEqual({ x: -4, y: 28 });
+		expect(offsetOn('lines')).toEqual({ x: -5, y: 28 });
+		expect(offsetOn('blank')).toEqual({ x: -5, y: 30 });
 	});
 
 	it('a drag that starts beside the selection selects instead of moving', () => {

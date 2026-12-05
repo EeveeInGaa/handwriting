@@ -44,6 +44,15 @@ export const HANDLE_RADIUS_POINTS = 6;
  */
 export const HANDLE_HIT_POINTS = 16;
 
+/**
+ * How close an edge of a moving selection snaps to the grid, in screen
+ * points; the same reach as the end of a straight line.
+ */
+export const SNAP_RADIUS_POINTS = 8;
+
+/** Radius of the ring that marks where the end of a straight line snapped to, in screen points. */
+export const SNAP_MARK_POINTS = 5;
+
 /** Where the frame and its handles sit around the ink, in document units. */
 export function frameLayout(
 	unitsPerPixel: number,
@@ -68,5 +77,6 @@ export function selectionGesture(
 		dragThreshold: DRAG_THRESHOLD_POINTS * unitsPerPixel,
 		frame: frameLayout(unitsPerPixel, rotateSide),
 		handleRadius: HANDLE_HIT_POINTS * unitsPerPixel,
+		snapRadius: SNAP_RADIUS_POINTS * unitsPerPixel,
 	};
 }

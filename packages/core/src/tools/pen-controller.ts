@@ -10,6 +10,8 @@ import type { Point } from '../geometry/types';
 import { LIMITS } from '../limits';
 import type { InkSample, StrokeStyle } from '../model';
 import { splitLongRun, startAtZero } from '../sample-runs';
+import type { SnapTargets } from '../snap';
+import { snapPoint, snapTargets } from '../snap';
 
 /** What the live layer draws for the stroke in progress. */
 export type LiveStroke = {
@@ -22,6 +24,11 @@ export type LiveStroke = {
 	readonly frozen: readonly Point[];
 	/** The end of the line that may still change, starting at the last frozen point. */
 	readonly tail: readonly Point[];
+	/**
+	 * Where the end of a straight line snapped to (the end of another stroke
+	 * or a grid point), so the live layer can mark it. `undefined` otherwise.
+	 */
+	readonly snap?: Point;
 };
 
 export type PenControllerOptions = {
@@ -44,6 +51,8 @@ export const STRAIGHT_LINE = {
 	minLength: 16,
 	/** How close to a multiple of 45° a line snaps onto it: 4°, in radians. */
 	angleSnap: (4 * Math.PI) / 180,
+	/** How close an end of the line snaps to the end of a stroke or to the grid. */
+	snapRadius: 8,
 } as const;
 
 const EIGHTH_TURN = Math.PI / 4;
@@ -130,7 +139,37 @@ type ActiveStroke = {
 	anchor: Point;
 	/** Set once a hold made the stroke straight; it stays straight until it ends. */
 	straight: boolean;
+	/** Snap radius in document units. */
+	readonly snapRadius: number;
+	/** Collected when the stroke turns straight; the page does not change while the pen is down. */
+	targets: SnapTargets | undefined;
+	/** The start of the straight line, snapped when it turned straight. */
+	start: Point | undefined;
 };
+
+/**
+ * The end of a straight line and what it snapped to. The end of another
+ * stroke or a grid point comes first; otherwise the angle snaps to a multiple
+ * of 45°. An end that would land on the start keeps the angle snap instead,
+ * so the line never collapses into a dot.
+ */
+function lineEnd(
+	start: Point,
+	end: Point,
+	targets: SnapTargets | undefined,
+	radius: number,
+): { readonly point: Point; readonly snap: Point | undefined } {
+	if (targets !== undefined) {
+		const snapped = snapPoint(end, targets, radius);
+		if (
+			snapped.kind !== undefined &&
+			(snapped.point.x !== start.x || snapped.point.y !== start.y)
+		) {
+			return { point: snapped.point, snap: snapped.point };
+		}
+	}
+	return { point: snapLineEnd(start, end), snap: undefined };
+}
 
 function distance2(a: Point, b: Point): number {
 	const dx = a.x - b.x;
@@ -184,6 +223,8 @@ export function createPenController(
 		const last = stroke.samples.at(-1);
 		if (first === undefined || last === undefined) return;
 		if (distance2(first, last) < stroke.minLength2) return;
+		stroke.targets = snapTargets(store.getSnapshot().document);
+		stroke.start = snapPoint(first, stroke.targets, stroke.snapRadius).point;
 		stroke.straight = true;
 		stroke.live = undefined;
 		for (const listener of [...listeners]) listener();
@@ -191,7 +232,8 @@ export function createPenController(
 
 	/**
 	 * The raw samples that make up the stroke: once it is straight, just both
-	 * ends, the last one moved onto the snapped angle as shown live.
+	 * ends, moved where they snapped to as shown live. Time, pressure and
+	 * angles stay as drawn.
 	 */
 	function strokeSamples(stroke: ActiveStroke): readonly InkSample[] {
 		if (!stroke.straight) return stroke.samples;
@@ -199,8 +241,9 @@ export function createPenController(
 		const last = stroke.samples.at(-1);
 		// A hold straightens only a stroke whose ends lie apart, so both exist.
 		if (first === undefined || last === undefined) return stroke.samples;
-		const { x, y } = snapLineEnd(first, last);
-		return [first, x === last.x && y === last.y ? last : { ...last, x, y }];
+		const start = stroke.start ?? first;
+		const end = lineEnd(start, last, stroke.targets, stroke.snapRadius).point;
+		return [movedTo(first, start), movedTo(last, end)];
 	}
 
 	function end(): boolean {
@@ -229,6 +272,7 @@ export function createPenController(
 			if (!isUsable(sample)) return;
 			const stillRadius = STRAIGHT_LINE.stillRadius * unitsPerPixel;
 			const minLength = STRAIGHT_LINE.minLength * unitsPerPixel;
+			const snapRadius = STRAIGHT_LINE.snapRadius * unitsPerPixel;
 			active = {
 				style,
 				origin: sample.time,
@@ -240,6 +284,9 @@ export function createPenController(
 				minLength2: minLength * minLength,
 				anchor: sample,
 				straight: false,
+				snapRadius,
+				targets: undefined,
+				start: undefined,
 			};
 			add(active, sample);
 			startHold(active);
@@ -300,18 +347,29 @@ export function createPenController(
 
 const NO_POINTS: readonly Point[] = [];
 
+/** The sample at another position; the same object when it does not move. */
+function movedTo(sample: InkSample, point: Point): InkSample {
+	return sample.x === point.x && sample.y === point.y
+		? sample
+		: { ...sample, x: point.x, y: point.y };
+}
+
 /**
  * A straight stroke has nothing frozen: its end follows the pen. Another
  * frozen array tells the live layer to clear the curve it has drawn so far.
  * The end sits on the newest predicted point, like the tip of a curved stroke,
- * snapped to the angle as it will be committed.
+ * snapped as it will be committed.
  */
 function straightLive(stroke: ActiveStroke): LiveStroke {
 	const [first] = stroke.samples;
 	const end = stroke.predicted.at(-1) ?? stroke.samples.at(-1);
-	const tail =
-		first === undefined || end === undefined
-			? NO_POINTS
-			: [{ x: first.x, y: first.y }, snapLineEnd(first, end)];
-	return { style: stroke.style, frozen: NO_POINTS, tail };
+	if (first === undefined || end === undefined) {
+		return { style: stroke.style, frozen: NO_POINTS, tail: NO_POINTS };
+	}
+	const start = stroke.start ?? { x: first.x, y: first.y };
+	const snapped = lineEnd(start, end, stroke.targets, stroke.snapRadius);
+	const tail = [start, snapped.point];
+	return snapped.snap === undefined
+		? { style: stroke.style, frozen: NO_POINTS, tail }
+		: { style: stroke.style, frozen: NO_POINTS, tail, snap: snapped.snap };
 }
