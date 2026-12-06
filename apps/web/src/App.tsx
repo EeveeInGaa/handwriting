@@ -5,18 +5,29 @@ import type {
 	SelectionController,
 	ViewStore,
 } from '@handwriting/core';
-import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
+import {
+	useCallback,
+	useEffect,
+	useId,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from 'react';
 import type { ClearedHint } from './cleared-hint';
 import { CanvasActions } from './components/CanvasActions';
 import { DrawingSurface } from './components/DrawingSurface';
+import { InfoButton } from './components/InfoButton';
+import { InfoPanel } from './components/InfoPanel';
 import { SelectionBar } from './components/SelectionBar';
 import { Tools } from './components/Tools';
+import type { DocumentSize } from './document-size';
 import type { EditorActions } from './editor-actions';
 import type { FingerTapDetector } from './input/finger-taps';
 import { attachFingerTaps } from './input/finger-taps';
 import { attachShortcuts } from './input/shortcuts';
 import type { PaperPalette } from './paper-presets';
 import type { Palette } from './pen-presets';
+import type { PerfMeter } from './perf-meter';
 import type { PreferencesStore } from './preferences-store';
 import { strings } from './strings';
 import type { ViewActions } from './view-actions';
@@ -36,6 +47,9 @@ type AppProps = {
 	readonly preferences: PreferencesStore;
 	readonly palette: Palette;
 	readonly paperPalette: PaperPalette;
+	/** What the info panel measures. Both measure only while the panel is open. */
+	readonly meter: PerfMeter;
+	readonly documentSize: DocumentSize;
 	/** Whether the platform uses ⌘ for shortcuts. */
 	readonly apple: boolean;
 };
@@ -60,10 +74,21 @@ export function App({
 	preferences,
 	palette,
 	paperPalette,
+	meter,
+	documentSize,
 	apple,
 }: AppProps) {
 	const mainRef = useRef<HTMLElement>(null);
 	const selectionPanelId = useId();
+	const infoPanelId = useId();
+	// Off at every start: nobody has to look at numbers to draw.
+	const [infoOpen, setInfoOpen] = useState(false);
+	const toggleInfo = useCallback(() => setInfoOpen((open) => !open), []);
+	// Measuring starts and stops with the panel, so a closed panel costs nothing.
+	useEffect(() => {
+		meter.setEnabled(infoOpen);
+		documentSize.setEnabled(infoOpen);
+	}, [meter, documentSize, infoOpen]);
 	const hand = useSyncExternalStore(
 		preferences.subscribe,
 		() => preferences.getSnapshot().hand,
@@ -73,6 +98,10 @@ export function App({
 			attachShortcuts(
 				window,
 				(action) => {
+					if (action === 'info') {
+						toggleInfo();
+						return;
+					}
 					if (action === 'pen' || action === 'eraser' || action === 'select') {
 						preferences.setTool(action);
 						return;
@@ -93,7 +122,7 @@ export function App({
 				},
 				apple,
 			),
-		[actions, viewActions, preferences, apple],
+		[actions, viewActions, preferences, toggleInfo, apple],
 	);
 	useEffect(() => {
 		const root = mainRef.current;
@@ -136,6 +165,7 @@ export function App({
 						taps={taps}
 						preferences={preferences}
 						paperPalette={paperPalette}
+						meter={meter}
 					/>
 					<SelectionBar
 						store={store}
@@ -146,6 +176,15 @@ export function App({
 						palette={palette}
 						panelId={selectionPanelId}
 					/>
+					{infoOpen && (
+						<InfoPanel
+							id={infoPanelId}
+							store={store}
+							meter={meter}
+							size={documentSize}
+							hand={hand}
+						/>
+					)}
 				</div>
 			</div>
 			<div className="grid w-16 shrink-0 place-items-center">
@@ -161,6 +200,12 @@ export function App({
 					apple={apple}
 				/>
 			</div>
+			<InfoButton
+				open={infoOpen}
+				onToggle={toggleInfo}
+				panelId={infoPanelId}
+				hand={hand}
+			/>
 		</main>
 	);
 }

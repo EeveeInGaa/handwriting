@@ -25,7 +25,7 @@ Details, priorities and status: [docs/features.md](docs/features.md).
 - [x] Opacity presets
 - [x] Straight line on hold
 - [x] Straight-line ends snap to stroke ends
-- [ ] Pressure and tilt capture
+- [x] Pressure and tilt capture
 
 **Eraser**
 
@@ -64,7 +64,7 @@ Details, priorities and status: [docs/features.md](docs/features.md).
 - [x] Left-handed mode
 - [x] Hover preview of brush tip and eraser
 - [ ] Empty state hint
-- [ ] Info panel and performance HUD
+- [x] Info panel and performance HUD
 - [ ] Document autosave
 - [ ] Stylus eraser tip switches to the eraser
 - [ ] Export as SVG and PNG

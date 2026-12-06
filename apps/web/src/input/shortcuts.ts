@@ -13,13 +13,15 @@ export type ShortcutAction =
 	| 'zoomIn'
 	| 'zoomOut'
 	| 'fit'
+	| 'info'
 	| Tool;
 
-/** Single letters that pick a tool, without any modifier. */
-const TOOL_KEYS: Readonly<Record<string, Tool>> = {
+/** Single letters that pick a tool or toggle the info panel, without any modifier. */
+const PLAIN_KEYS: Readonly<Record<string, ShortcutAction>> = {
 	p: 'pen',
 	e: 'eraser',
 	s: 'select',
+	i: 'info',
 };
 
 /** Letters that act on the selection together with ⌘ or Ctrl, without Shift. */
@@ -90,7 +92,8 @@ function letterOf(input: KeyInput): string | undefined {
  * where Ctrl+Y is the usual redo key. ⌘A / Ctrl+A selects everything; C, X,
  * V and D with the same modifier copy, cut, paste and duplicate. Only
  * the platform's own modifier counts, and Alt never does. P, E and S without
- * any modifier pick the pen, the eraser and the selection tool; Escape
+ * any modifier pick the pen, the eraser and the selection tool, and I toggles
+ * the info panel; Escape
  * deselects, Delete and Backspace delete the selection. ⌘+ / ⌘− zoom in and
  * out, ⌘0 fits the page (Ctrl elsewhere), in place of the browser's zoom.
  */
@@ -102,7 +105,7 @@ export function shortcutFor(
 	if (!input.metaKey && !input.ctrlKey && !input.altKey && !input.shiftKey) {
 		const action = SELECTION_KEYS[input.key];
 		if (action !== undefined) return action;
-		return letter === undefined ? undefined : TOOL_KEYS[letter];
+		return letter === undefined ? undefined : PLAIN_KEYS[letter];
 	}
 
 	const modifier = apple

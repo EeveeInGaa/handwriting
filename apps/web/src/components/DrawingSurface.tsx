@@ -34,6 +34,7 @@ import type { PointerHover } from '../input/pointer-adapter';
 import { attachPointerAdapter } from '../input/pointer-adapter';
 import type { PaperPalette } from '../paper-presets';
 import { paperColor } from '../paper-presets';
+import type { PerfMeter } from '../perf-meter';
 import type { PreferencesStore } from '../preferences-store';
 import { paperScreen, rotateSide } from '../selection-bar';
 import {
@@ -58,6 +59,8 @@ type DrawingSurfaceProps = {
 	readonly preferences: PreferencesStore;
 	/** The paper colors; the first one shows on a page without its own. */
 	readonly paperPalette: PaperPalette;
+	/** Measures input latency and frame rate for the info panel; costs nothing while off. */
+	readonly meter: PerfMeter;
 };
 
 function readToken(name: string): string {
@@ -122,6 +125,7 @@ function mountSurface(
 	taps: FingerTapDetector,
 	preferences: PreferencesStore,
 	paperPalette: PaperPalette,
+	meter: PerfMeter,
 ): () => void {
 	const { surface, staticCanvas, live, inkCanvas, tailCanvas } = elements;
 	const patternColor = readToken('--color-paper-pattern');
@@ -453,6 +457,7 @@ function mountSurface(
 			// wheel or touch events arrive.
 			if (viewChanged) showView();
 			else drawLive();
+			meter.frame();
 		});
 	}
 
@@ -538,6 +543,8 @@ function mountSurface(
 		penOnly: () => preferences.getSnapshot().penOnly === 'on',
 		view: viewStore,
 		onPenStroke: preferences.recordPenStroke,
+		onInput: meter.input,
+		onInputEnd: meter.inputEnd,
 		// The contact that dismisses an open panel (light dismiss) must not draw.
 		blocked: () =>
 			surface.ownerDocument.querySelector(':popover-open') !== null,
@@ -583,6 +590,7 @@ export function DrawingSurface({
 	taps,
 	preferences,
 	paperPalette,
+	meter,
 }: DrawingSurfaceProps) {
 	const surfaceRef = useRef<HTMLDivElement>(null);
 	const staticRef = useRef<HTMLCanvasElement>(null);
@@ -609,8 +617,19 @@ export function DrawingSurface({
 			taps,
 			preferences,
 			paperPalette,
+			meter,
 		);
-	}, [store, pen, eraser, selection, view, taps, preferences, paperPalette]);
+	}, [
+		store,
+		pen,
+		eraser,
+		selection,
+		view,
+		taps,
+		preferences,
+		paperPalette,
+		meter,
+	]);
 
 	return (
 		<div

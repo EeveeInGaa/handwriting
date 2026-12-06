@@ -67,6 +67,13 @@ describe('shortcutFor', () => {
 		}
 	});
 
+	it('toggles the info panel with I, but not together with a modifier', () => {
+		expect(shortcutFor(keys('i'), true)).toBe('info');
+		expect(shortcutFor(keys('i'), false)).toBe('info');
+		expect(shortcutFor(keys('i', { metaKey: true }), true)).toBeUndefined();
+		expect(shortcutFor(keys('i', { ctrlKey: true }), false)).toBeUndefined();
+	});
+
 	it('selects all with ⌘A on Apple platforms and Ctrl+A elsewhere', () => {
 		expect(shortcutFor(keys('a', { metaKey: true }), true)).toBe('selectAll');
 		expect(shortcutFor(keys('a', { ctrlKey: true }), false)).toBe('selectAll');

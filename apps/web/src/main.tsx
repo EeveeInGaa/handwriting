@@ -11,11 +11,13 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { createClearedHint } from './cleared-hint';
+import { createDocumentSize } from './document-size';
 import { createEditorActions } from './editor-actions';
 import { createFingerTapDetector } from './input/finger-taps';
 import { isApplePlatform } from './input/shortcuts';
 import { readPaperPalette } from './paper-presets';
 import { readPalette } from './pen-presets';
+import { createPerfMeter } from './perf-meter';
 import { loadPreferences, savePreferences } from './preferences';
 import { createPreferencesStore } from './preferences-store';
 import { createViewActions } from './view-actions';
@@ -62,6 +64,11 @@ const busy = (): boolean =>
 	pen.getLive() !== undefined ||
 	eraser.getLive() !== undefined ||
 	selection.isActive();
+const meter = createPerfMeter({
+	clock: { now: () => performance.now() },
+	timers,
+});
+const documentSize = createDocumentSize({ store, timers });
 const hint = createClearedHint({ store, timers });
 const palette = readPalette(readToken);
 const paperPalette = readPaperPalette(readToken);
@@ -109,6 +116,8 @@ createRoot(container).render(
 			preferences={preferences}
 			palette={palette}
 			paperPalette={paperPalette}
+			meter={meter}
+			documentSize={documentSize}
 			apple={apple}
 		/>
 	</StrictMode>,

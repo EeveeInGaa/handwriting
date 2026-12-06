@@ -40,6 +40,13 @@ export type PointerAdapterOptions = {
 	 * and with `undefined` when it stops hovering there. Touch never hovers.
 	 */
 	readonly onHover: (hover: PointerHover | undefined) => void;
+	/**
+	 * Called with the timestamp and the newest sample of every event of the
+	 * gesture in progress, and `onInputEnd` when it ends. For measuring only;
+	 * two plain arguments, so an event allocates nothing for it.
+	 */
+	readonly onInput?: (timeStamp: number, sample: InkSample) => void;
+	readonly onInputEnd?: () => void;
 };
 
 /** Where a pen or mouse hovers, and the zoom to size its tip with. */
@@ -78,8 +85,18 @@ type SafariGesture = Event & {
 export function attachPointerAdapter(
 	options: PointerAdapterOptions,
 ): () => void {
-	const { element, tool, onChange, taps, onPenStroke, blocked, onHover, view } =
-		options;
+	const {
+		element,
+		tool,
+		onChange,
+		taps,
+		onPenStroke,
+		blocked,
+		onHover,
+		onInput,
+		onInputEnd,
+		view,
+	} = options;
 	const arbiter = createArbiter({ penOnly: options.penOnly });
 	// With pen-only on, fingers never ink, so a single finger is free to pan.
 	const navigation = createTouchNavigation({
@@ -238,7 +255,12 @@ export function attachPointerAdapter(
 			}
 			return;
 		}
-		active?.move(samplesOf(event), predictedOf(event));
+		const samples = samplesOf(event);
+		active?.move(samples, predictedOf(event));
+		const newest = samples.at(-1);
+		if (newest !== undefined) {
+			onInput?.(event.timeStamp, newest);
+		}
 		onChange();
 	}
 
@@ -249,6 +271,7 @@ export function attachPointerAdapter(
 		if (keep) active?.end();
 		else active?.cancel();
 		active = undefined;
+		onInputEnd?.();
 		onChange();
 		if (event.pointerType === 'pen') onPenStroke();
 	}
