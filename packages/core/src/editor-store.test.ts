@@ -210,7 +210,7 @@ describe('clear', () => {
 });
 
 describe('setPaper', () => {
-	it('changes the paper as one undoable step', () => {
+	it('changes the paper without a history entry', () => {
 		const { store } = setup();
 
 		expect(store.setPaper({ pattern: 'squares', color: '#e9f0fa' })).toBe(true);
@@ -218,11 +218,25 @@ describe('setPaper', () => {
 			pattern: 'squares',
 			color: '#e9f0fa',
 		});
+		expect(store.getSnapshot().canUndo).toBe(false);
+		expect(store.undo()).toBe(false);
+		expect(store.getSnapshot().document.paper.pattern).toBe('squares');
+	});
+
+	it('is left alone by undo and redo of the ink', () => {
+		const { store, add, ids } = setup();
+		add(stroke('a'));
+		store.setPaper({ pattern: 'lines' });
 
 		store.undo();
-		expect(store.getSnapshot().document.paper).toEqual({ pattern: 'blank' });
+		expect(ids()).toEqual([]);
+		expect(store.getSnapshot().document.paper).toEqual({ pattern: 'lines' });
+
+		store.setPaper({ pattern: 'dots' });
+		expect(store.getSnapshot().canRedo).toBe(true);
 		store.redo();
-		expect(store.getSnapshot().document.paper.pattern).toBe('squares');
+		expect(ids()).toEqual(['a']);
+		expect(store.getSnapshot().document.paper).toEqual({ pattern: 'dots' });
 	});
 
 	it('does nothing when the page already has that paper', () => {

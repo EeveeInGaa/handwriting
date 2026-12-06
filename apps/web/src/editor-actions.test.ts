@@ -175,7 +175,7 @@ describe('createEditorActions', () => {
 		pen.cancel();
 	});
 
-	it('changes the paper as one undo step, but not while a stroke is being drawn', () => {
+	it('changes the paper outside the undo steps, but not while a stroke is being drawn', () => {
 		const { store, pen, actions } = setup();
 		pen.begin(sample(100, 0), style, 1);
 
@@ -183,7 +183,7 @@ describe('createEditorActions', () => {
 		pen.end();
 		expect(actions.setPaper({ pattern: 'dots' })).toBe(true);
 		expect(store.getSnapshot().document.paper).toEqual({ pattern: 'dots' });
-		expect(actions.undo()).toBe(true);
-		expect(store.getSnapshot().document.paper).toEqual({ pattern: 'blank' });
+		actions.undo();
+		expect(store.getSnapshot().document.paper).toEqual({ pattern: 'dots' });
 	});
 });

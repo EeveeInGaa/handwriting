@@ -1,4 +1,4 @@
-import type { DocumentElement, InkDocument, Paper } from './model';
+import type { DocumentElement, InkDocument } from './model';
 
 /** An element together with its position in the element list. */
 export type PositionedElement = {
@@ -25,24 +25,10 @@ export type ElementsCommand = {
 	readonly added: readonly PositionedElement[];
 };
 
-/** Changes the paper of the page. It holds both values, so reverting needs no lookup. */
-export type PaperCommand = {
-	readonly type: 'change-paper';
-	readonly before: Paper;
-	readonly after: Paper;
-};
-
-export type Command = ElementsCommand | PaperCommand;
-
-function samePaper(a: Paper, b: Paper): boolean {
-	return a.pattern === b.pattern && a.color === b.color;
-}
+export type Command = ElementsCommand;
 
 /** A command that changes nothing. Such commands never become history entries. */
 export function isEmptyCommand(command: Command): boolean {
-	if (command.type === 'change-paper') {
-		return samePaper(command.before, command.after);
-	}
 	return command.removed.length === 0 && command.added.length === 0;
 }
 
@@ -82,9 +68,6 @@ export function applyCommand(
 	document: InkDocument,
 	command: Command,
 ): InkDocument {
-	if (command.type === 'change-paper') {
-		return { ...document, paper: command.after };
-	}
 	const elements = withEntries(
 		withoutEntries(document.elements, command.removed),
 		command.added,
@@ -97,9 +80,6 @@ export function revertCommand(
 	document: InkDocument,
 	command: Command,
 ): InkDocument {
-	if (command.type === 'change-paper') {
-		return { ...document, paper: command.before };
-	}
 	const elements = withEntries(
 		withoutEntries(document.elements, command.added),
 		command.removed,
@@ -189,12 +169,4 @@ export function clearCommand(document: InkDocument): ElementsCommand {
 		removed: document.elements.map((element, index) => ({ index, element })),
 		added: [],
 	};
-}
-
-/** Gives the page another paper. Choosing the paper it already has is an empty command. */
-export function paperCommand(
-	document: InkDocument,
-	paper: Paper,
-): PaperCommand {
-	return { type: 'change-paper', before: document.paper, after: paper };
 }

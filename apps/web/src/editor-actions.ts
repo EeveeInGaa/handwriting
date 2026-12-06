@@ -24,7 +24,7 @@ export type EditorActions = {
 	duplicate(): boolean;
 	restyle(change: StyleChange): boolean;
 	mirror(axis: MirrorAxis): boolean;
-	/** Gives the page another paper, as one undo step. */
+	/** Gives the page another paper, outside the undo steps. */
 	setPaper(paper: Paper): boolean;
 };
 

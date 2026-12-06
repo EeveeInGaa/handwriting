@@ -2,7 +2,6 @@ export { getCenterline } from './centerline';
 export type {
 	Command,
 	ElementsCommand,
-	PaperCommand,
 	PositionedElement,
 } from './commands';
 export {

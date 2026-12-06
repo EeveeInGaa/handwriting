@@ -4,7 +4,6 @@ import {
 	clearCommand,
 	diffCommand,
 	isEmptyCommand,
-	paperCommand,
 } from './commands';
 import { createDocument } from './create';
 import type { Clock } from './environment';
@@ -57,7 +56,11 @@ export type EditorStore = {
 	redo(): boolean;
 	/** Removes every element as one undoable entry. Does nothing on an empty document. */
 	clear(): boolean;
-	/** Gives the page another paper as one undoable entry. Does nothing when it already has it. */
+	/**
+	 * Gives the page another paper. The paper is a setting over the page, not
+	 * an edit of it: it leaves no history entry, and undo and redo keep it.
+	 * Does nothing when the page already has it.
+	 */
 	setPaper(paper: Paper): boolean;
 	/** Starts a gesture. Cancels a gesture that is still active. */
 	beginGesture(): void;
@@ -164,7 +167,10 @@ export function createEditorStore(options: EditorStoreOptions): EditorStore {
 
 		setPaper(paper) {
 			dropGesture();
-			const changed = executeCommand(paperCommand(document, paper));
+			const changed =
+				paper.pattern !== document.paper.pattern ||
+				paper.color !== document.paper.color;
+			if (changed) document = touched({ ...document, paper });
 			publish();
 			return changed;
 		},
