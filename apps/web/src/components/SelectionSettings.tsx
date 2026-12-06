@@ -15,7 +15,7 @@ import {
 	Scissors,
 	SquareDashed,
 } from 'lucide-react';
-import { useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import type { EditorActions } from '../editor-actions';
 import { useEditorState } from '../hooks/use-editor-state';
 import type { Palette, WidthPreset } from '../pen-presets';
@@ -25,21 +25,10 @@ import type { SelectionPreferences } from '../selection-presets';
 import { SELECTION_SHAPES } from '../selection-presets';
 import { strings } from '../strings';
 import { ActionButton } from './ActionButton';
+import { PanelSection } from './DockedPanel';
 import { PresetGroup } from './PresetGroup';
 import { ToolButton } from './ToolButton';
-import { toolPanelClass } from './tool-panel';
-
-type SelectionSettingsProps = {
-	readonly preferences: PreferencesStore;
-	readonly palette: Palette;
-	readonly store: EditorStore;
-	readonly selection: SelectionController;
-	readonly actions: EditorActions;
-	/** Whether the platform uses ⌘ for shortcuts. */
-	readonly apple: boolean;
-	/** Id of the settings panel; the action bar at the selection opens it too. */
-	readonly panelId: string;
-};
+import type { ToolButtonsProps } from './tool-buttons';
 
 /** The button shows the shape a drag selects with. */
 const SHAPE_ICONS = {
@@ -78,32 +67,65 @@ function shared<T>(legend: string, value: Shared<T>) {
 		: { legend, value };
 }
 
+/** The selection button; it shows the shape a drag selects with. */
+export function SelectionButton({
+	preferences,
+	panelId,
+	panelOpen,
+	onPress,
+	buttonRef,
+}: ToolButtonsProps) {
+	const { tool, selection } = useSyncExternalStore(
+		preferences.subscribe,
+		preferences.getSnapshot,
+	);
+	return (
+		<ToolButton
+			ref={buttonRef}
+			label={strings.toolNames.select}
+			icon={SHAPE_ICONS[selection.shape]}
+			shortcut={strings.toolKeys.select}
+			active={tool === 'select'}
+			panelId={panelId}
+			panelOpen={panelOpen}
+			onPress={onPress}
+		/>
+	);
+}
+
+type SelectionOptionsProps = {
+	readonly preferences: PreferencesStore;
+	readonly palette: Palette;
+	readonly store: EditorStore;
+	readonly selection: SelectionController;
+	readonly actions: EditorActions;
+	/** Whether the platform uses ⌘ for shortcuts. */
+	readonly apple: boolean;
+};
+
 /**
- * The selection tool and its settings panel. The shape applies to the next
- * gesture. Below it, the panel edits the selection: duplicate, copy, cut,
- * paste and flip, and while strokes are selected their color, width and
- * opacity. A property the selected strokes do not share shows no choice.
+ * The options of the selection tool. The shape applies to the next gesture.
+ * Below it, the panel edits the selection: duplicate, copy, cut, paste and
+ * flip, and while strokes are selected their color, width and opacity. A
+ * property the selected strokes do not share shows no choice.
  */
-export function SelectionSettings({
+export function SelectionOptions({
 	preferences,
 	palette,
 	store,
 	selection,
 	actions,
 	apple,
-	panelId,
-}: SelectionSettingsProps) {
-	const {
-		tool,
-		selection: prefs,
-		hand,
-	} = useSyncExternalStore(preferences.subscribe, preferences.getSnapshot);
+}: SelectionOptionsProps) {
+	const prefs = useSyncExternalStore(
+		preferences.subscribe,
+		() => preferences.getSnapshot().selection,
+	);
 	const { ids, canPaste } = useSyncExternalStore(
 		selection.subscribe,
 		selection.getSnapshot,
 	);
 	const document = useEditorState(store, (state) => state.document);
-	const [open, setOpen] = useState(false);
 	// Cheap: one pass over the selected strokes, only while the panel renders.
 	const style = selectionStyle(document, ids);
 	const platform = apple ? 'apple' : 'other';
@@ -117,100 +139,81 @@ export function SelectionSettings({
 
 	return (
 		<>
-			<ToolButton
-				label={strings.toolNames.select}
-				icon={SHAPE_ICONS[prefs.shape]}
-				shortcut={strings.toolKeys.select}
-				active={tool === 'select'}
-				panelId={panelId}
-				panelOpen={open}
-				onSelect={() => preferences.setTool('select')}
-			/>
+			<PanelSection>
+				<PresetGroup
+					legend={strings.selectionShape}
+					name="selection-shape"
+					columns={2}
+					value={prefs.shape}
+					onChange={(shape) => preferences.setSelection({ shape })}
+					options={SELECTION_SHAPES.map((shape) => ({
+						value: shape,
+						label: strings.selectionShapeNames[shape],
+					}))}
+				/>
+			</PanelSection>
 
-			<div
-				id={panelId}
-				popover="auto"
-				role="dialog"
-				aria-label={strings.selectionSettings}
-				onToggle={(event) => setOpen(event.newState === 'open')}
-				className={toolPanelClass(hand)}
-			>
-				<div className="flex flex-col gap-4">
-					<PresetGroup
-						legend={strings.selectionShape}
-						name="selection-shape"
-						columns={2}
-						value={prefs.shape}
-						onChange={(shape) => preferences.setSelection({ shape })}
-						options={SELECTION_SHAPES.map((shape) => ({
-							value: shape,
-							label: strings.selectionShapeNames[shape],
-						}))}
-					/>
-
-					<fieldset>
-						<legend className="mb-1.5 font-semibold text-sm">
-							{strings.selectionActions}
-						</legend>
-						<div className="grid w-fit grid-cols-4 gap-1">
-							<ActionButton
-								label={strings.duplicate}
-								icon={CopyPlus}
-								onPress={actions.duplicate}
-								disabled={none}
-								shortcutLabel={labels.duplicate}
-								keyShortcuts={keys.duplicate}
-							/>
-							<ActionButton
-								label={strings.copy}
-								icon={Copy}
-								onPress={actions.copy}
-								disabled={none}
-								shortcutLabel={labels.copy}
-								keyShortcuts={keys.copy}
-							/>
-							<ActionButton
-								label={strings.cut}
-								icon={Scissors}
-								onPress={actions.cut}
-								disabled={none}
-								shortcutLabel={labels.cut}
-								keyShortcuts={keys.cut}
-							/>
-							<ActionButton
-								label={strings.paste}
-								icon={ClipboardPaste}
-								onPress={paste}
-								disabled={!canPaste}
-								shortcutLabel={labels.paste}
-								keyShortcuts={keys.paste}
-							/>
-							<ActionButton
-								label={strings.mirrorHorizontal}
-								icon={CaretsToAxisDashedVertical}
-								onPress={() => actions.mirror('horizontal')}
-								disabled={none}
-							/>
-							<ActionButton
-								label={strings.mirrorVertical}
-								icon={CaretsToAxisDashedHorizontal}
-								onPress={() => actions.mirror('vertical')}
-								disabled={none}
-							/>
-						</div>
-					</fieldset>
-
-					{style !== undefined && (
-						<SelectionStyleGroups
-							palette={palette}
-							actions={actions}
-							color={style.color}
-							width={style.width}
-							opacity={style.opacity}
+			<PanelSection>
+				<fieldset>
+					<legend className="sr-only">{strings.selectionActions}</legend>
+					<div className="flex flex-col items-center gap-1">
+						<ActionButton
+							label={strings.duplicate}
+							icon={CopyPlus}
+							onPress={actions.duplicate}
+							disabled={none}
+							shortcutLabel={labels.duplicate}
+							keyShortcuts={keys.duplicate}
 						/>
-					)}
-				</div>
-			</div>
+						<ActionButton
+							label={strings.copy}
+							icon={Copy}
+							onPress={actions.copy}
+							disabled={none}
+							shortcutLabel={labels.copy}
+							keyShortcuts={keys.copy}
+						/>
+						<ActionButton
+							label={strings.cut}
+							icon={Scissors}
+							onPress={actions.cut}
+							disabled={none}
+							shortcutLabel={labels.cut}
+							keyShortcuts={keys.cut}
+						/>
+						<ActionButton
+							label={strings.paste}
+							icon={ClipboardPaste}
+							onPress={paste}
+							disabled={!canPaste}
+							shortcutLabel={labels.paste}
+							keyShortcuts={keys.paste}
+						/>
+						<ActionButton
+							label={strings.mirrorHorizontal}
+							icon={CaretsToAxisDashedVertical}
+							onPress={() => actions.mirror('horizontal')}
+							disabled={none}
+						/>
+						<ActionButton
+							label={strings.mirrorVertical}
+							icon={CaretsToAxisDashedHorizontal}
+							onPress={() => actions.mirror('vertical')}
+							disabled={none}
+						/>
+					</div>
+				</fieldset>
+			</PanelSection>
+
+			{style !== undefined && (
+				<SelectionStyleGroups
+					palette={palette}
+					actions={actions}
+					color={style.color}
+					width={style.width}
+					opacity={style.opacity}
+				/>
+			)}
 		</>
 	);
 }
@@ -223,7 +226,7 @@ type SelectionStyleGroupsProps = {
 	readonly opacity: Shared<number>;
 };
 
-/** Color, width and opacity of the selected strokes; smoothing stays as drawn. */
+/** Color, width and opacity of the selected strokes, each a section of the panel; smoothing stays as drawn. */
 function SelectionStyleGroups({
 	palette,
 	actions,
@@ -238,56 +241,59 @@ function SelectionStyleGroups({
 	const previewColor = color === 'mixed' ? 'var(--color-ink)' : color;
 
 	return (
-		<section
-			aria-label={strings.selectionStyle}
-			className="flex flex-col gap-4"
-		>
-			<PresetGroup
-				legend={colorGroup.legend}
-				name="selection-color"
-				columns={4}
-				value={colorGroup.value}
-				onChange={(next) => actions.restyle({ color: next })}
-				options={palette.map(({ id, color: value }) => ({
-					value,
-					label: strings.colorNames[id],
-					preview: (
-						<span
-							className="size-6 rounded-full ring-1 ring-edge"
-							style={{ backgroundColor: `var(${penColorToken(id)})` }}
-						/>
-					),
-				}))}
-			/>
-			<PresetGroup
-				legend={widthGroup.legend}
-				name="selection-width"
-				value={widthGroup.value}
-				onChange={(next) => actions.restyle({ width: next })}
-				options={WIDTH_PRESETS.map((value) => ({
-					value,
-					label: strings.widthNames[value],
-					preview: (
-						<span className={`${WIDTH_DOTS[value]} rounded-full bg-ink`} />
-					),
-				}))}
-			/>
-			<PresetGroup
-				legend={opacityGroup.legend}
-				name="selection-opacity"
-				value={opacityGroup.value}
-				onChange={(next) => actions.restyle({ opacity: next })}
-				options={OPACITY_PRESETS.map((value) => ({
-					value,
-					label: strings.opacityName(value),
-					preview: (
-						<span
-							className="size-6 rounded-full ring-1 ring-edge"
-							style={{ backgroundColor: previewColor, opacity: value }}
-						/>
-					),
-				}))}
-			/>
-		</section>
+		<>
+			<PanelSection>
+				<PresetGroup
+					legend={colorGroup.legend}
+					name="selection-color"
+					columns={4}
+					value={colorGroup.value}
+					onChange={(next) => actions.restyle({ color: next })}
+					options={palette.map(({ id, color: value }) => ({
+						value,
+						label: strings.colorNames[id],
+						preview: (
+							<span
+								className="size-6 rounded-full ring-1 ring-edge"
+								style={{ backgroundColor: `var(${penColorToken(id)})` }}
+							/>
+						),
+					}))}
+				/>
+			</PanelSection>
+			<PanelSection>
+				<PresetGroup
+					legend={widthGroup.legend}
+					name="selection-width"
+					value={widthGroup.value}
+					onChange={(next) => actions.restyle({ width: next })}
+					options={WIDTH_PRESETS.map((value) => ({
+						value,
+						label: strings.widthNames[value],
+						preview: (
+							<span className={`${WIDTH_DOTS[value]} rounded-full bg-ink`} />
+						),
+					}))}
+				/>
+			</PanelSection>
+			<PanelSection>
+				<PresetGroup
+					legend={opacityGroup.legend}
+					name="selection-opacity"
+					value={opacityGroup.value}
+					onChange={(next) => actions.restyle({ opacity: next })}
+					options={OPACITY_PRESETS.map((value) => ({
+						value,
+						label: strings.opacityName(value),
+						preview: (
+							<span
+								className="size-6 rounded-full ring-1 ring-edge"
+								style={{ backgroundColor: previewColor, opacity: value }}
+							/>
+						),
+					}))}
+				/>
+			</PanelSection>
+		</>
 	);
 }

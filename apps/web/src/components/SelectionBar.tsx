@@ -10,8 +10,9 @@ import {
 	Delete,
 	Ellipsis,
 } from 'lucide-react';
-import type { SyntheticEvent } from 'react';
+import type { MouseEvent, SyntheticEvent } from 'react';
 import { useId, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import type { EditorActions } from '../editor-actions';
 import { useEditorState } from '../hooks/use-editor-state';
 import type { Palette } from '../pen-presets';
@@ -30,11 +31,13 @@ type SelectionBarProps = {
 	readonly preferences: PreferencesStore;
 	readonly actions: EditorActions;
 	readonly palette: Palette;
-	/** The selection settings panel, which "More" opens. */
+	/** The selection settings panel, which "More" shows and hides. */
 	readonly panelId: string;
+	readonly panelOpen: boolean;
+	readonly onPanelOpenChange: (open: boolean) => void;
 };
 
-/** Same look as `ActionButton`, for the buttons that open a popover. */
+/** Same look as `ActionButton`, for the buttons that open a popover or a panel. */
 const POPOVER_BUTTON =
 	'grid size-10 touch-manipulation place-items-center rounded-full text-ink outline-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2';
 
@@ -65,6 +68,8 @@ export function SelectionBar({
 	actions,
 	palette,
 	panelId,
+	panelOpen,
+	onPanelOpenChange,
 }: SelectionBarProps) {
 	const tool = useSyncExternalStore(
 		preferences.subscribe,
@@ -137,6 +142,23 @@ export function SelectionBar({
 		panel.style.top = `${fits ? below : anchor.top - 8 - panel.offsetHeight}px`;
 	}
 
+	/**
+	 * Shows or hides the panel. The panel is far from the bar in the tab order,
+	 * so a keypress also moves the focus into it; a click leaves the focus alone.
+	 */
+	function toggleMore(event: MouseEvent<HTMLButtonElement>): void {
+		if (panelOpen) {
+			onPanelOpenChange(false);
+			return;
+		}
+		if (event.detail === 0) {
+			flushSync(() => onPanelOpenChange(true));
+			window.document.getElementById(panelId)?.focus();
+			return;
+		}
+		onPanelOpenChange(true);
+	}
+
 	return (
 		<fieldset
 			ref={barRef}
@@ -181,7 +203,9 @@ export function SelectionBar({
 				type="button"
 				aria-label={strings.moreSelectionActions}
 				title={strings.moreSelectionActions}
-				popoverTarget={panelId}
+				aria-expanded={panelOpen}
+				aria-controls={panelOpen ? panelId : undefined}
+				onClick={toggleMore}
 				className={POPOVER_BUTTON}
 			>
 				<Ellipsis aria-hidden="true" size={20} strokeWidth={1.75} />

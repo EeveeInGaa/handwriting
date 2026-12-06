@@ -86,10 +86,13 @@ export function App({
 	apple,
 }: AppProps) {
 	const mainRef = useRef<HTMLElement>(null);
-	const selectionPanelId = useId();
+	const toolPanelId = useId();
 	const infoPanelId = useId();
 	const shortcutsPanelId = useId();
 	const descriptionId = useId();
+	// Closed at every start, and not saved: the panel is a view of the tools,
+	// not a setting. One flag serves all tools: the panel follows the active one.
+	const [toolPanelOpen, setToolPanelOpen] = useState(false);
 	// Off at every start: nobody has to look at numbers to draw.
 	const [infoOpen, setInfoOpen] = useState(false);
 	const toggleInfo = useCallback(() => setInfoOpen((open) => !open), []);
@@ -116,7 +119,11 @@ export function App({
 						return;
 					}
 					if (action === 'pen' || action === 'eraser' || action === 'select') {
+						// The options change under the focus: it stays in the panel.
+						const panel = document.getElementById(toolPanelId);
+						const inside = panel?.contains(document.activeElement) === true;
 						preferences.setTool(action);
+						if (inside) panel?.focus();
 						return;
 					}
 					if (action === 'zoomIn' || action === 'zoomOut' || action === 'fit') {
@@ -136,7 +143,15 @@ export function App({
 				apple,
 				() => preferences.getSnapshot().singleKeys,
 			),
-		[actions, viewActions, preferences, toggleInfo, apple, shortcutsPanelId],
+		[
+			actions,
+			viewActions,
+			preferences,
+			toggleInfo,
+			apple,
+			shortcutsPanelId,
+			toolPanelId,
+		],
 	);
 	useEffect(() => {
 		const root = mainRef.current;
@@ -156,7 +171,8 @@ export function App({
 			className={`flex h-dvh w-dvw touch-none bg-surface ${hand === 'left' ? 'flex-row-reverse' : ''}`}
 		>
 			<h1 className="sr-only">{strings.appName}</h1>
-			<div className="grid w-16 shrink-0 place-items-center">
+			{/* The toolbar grows towards the paper when its panel opens, so it sticks to the outer edge. */}
+			<div className="relative w-16 shrink-0">
 				<Tools
 					preferences={preferences}
 					palette={palette}
@@ -164,7 +180,9 @@ export function App({
 					selection={selection}
 					actions={actions}
 					apple={apple}
-					selectionPanelId={selectionPanelId}
+					panelId={toolPanelId}
+					panelOpen={toolPanelOpen}
+					onPanelOpenChange={setToolPanelOpen}
 				/>
 			</div>
 			<div className="canvas-frame min-w-0 flex-1 py-4">
@@ -194,7 +212,9 @@ export function App({
 						preferences={preferences}
 						actions={actions}
 						palette={palette}
-						panelId={selectionPanelId}
+						panelId={toolPanelId}
+						panelOpen={toolPanelOpen}
+						onPanelOpenChange={setToolPanelOpen}
 					/>
 					{infoOpen && (
 						<InfoPanel

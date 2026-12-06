@@ -95,9 +95,12 @@ export const strings = {
 	toolNames: { pen: 'Pen', eraser: 'Eraser', select: 'Select' },
 	/** The keys that pick a tool; the same on every platform. */
 	toolKeys: { pen: 'P', eraser: 'E', select: 'S' },
-	penSettings: 'Pen settings',
-	eraserSettings: 'Eraser settings',
-	selectionSettings: 'Selection settings',
+	/** The name of the panel with the options of each tool. */
+	toolOptions: {
+		pen: 'Pen settings',
+		eraser: 'Eraser settings',
+		select: 'Selection settings',
+	},
 	selectionShape: 'Shape',
 	/** Names of the selection shapes, keyed like `SELECTION_SHAPES`. */
 	selectionShapeNames: { lasso: 'Lasso', rectangle: 'Rectangle' },
@@ -130,7 +133,6 @@ export const strings = {
 	paste: 'Paste',
 	mirrorHorizontal: 'Flip horizontally',
 	mirrorVertical: 'Flip vertically',
-	selectionStyle: 'Selected strokes',
 	/** A style legend while the selected strokes differ in that property. */
 	mixedLegend: (legend: string): string => `${legend} · Mixed`,
 	/** Announced whenever the number of selected strokes changes. */
@@ -140,7 +142,7 @@ export const strings = {
 			: `${count} ${count === 1 ? 'stroke' : 'strokes'} selected`,
 	eraserMode: 'Mode',
 	/** Names of the eraser modes, keyed like `ERASER_MODES`. */
-	eraserModeNames: { whole: 'Whole line', partial: 'Partial' },
+	eraserModeNames: { whole: 'Whole', partial: 'Partial' },
 	eraserSize: 'Size',
 	/** Names of the eraser sizes, keyed by diameter in screen points. */
 	eraserSizeNames: { 8: 'Small', 16: 'Medium', 32: 'Large', 64: 'Extra large' },

@@ -64,6 +64,7 @@ Details, priorities and status: [docs/features.md](docs/features.md).
 - [x] Screen reader announcements and canvas description
 - [ ] Hold a key to erase temporarily
 - [x] Left-handed mode
+- [x] Tool panels that stay open while drawing
 - [x] Hover preview of brush tip and eraser
 - [ ] Empty state hint
 - [x] Info panel and performance HUD

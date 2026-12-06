@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { useContext } from 'react';
+import { CompactContext } from './compact-context';
 
 export type PresetOption<T extends string | number> = {
 	readonly value: T;
@@ -40,15 +42,33 @@ export function PresetGroup<T extends string | number>({
 	onChange,
 	columns,
 }: PresetGroupProps<T>) {
+	const compact = useContext(CompactContext);
+	// Pictures (colors, widths) explain themselves; words need their heading.
+	const words = options.every((option) => option.preview === undefined);
+	const layout = compact
+		? 'flex flex-col items-center gap-1'
+		: LAYOUTS[columns ?? 'row'];
+	const choice = compact
+		? words
+			? 'min-h-7 w-full px-0 py-1 text-center text-xs leading-tight'
+			: 'size-9 px-1'
+		: 'h-9 min-w-9 px-1 text-sm';
+	// Without a checked choice (a mixed selection) the heading says why.
+	const legendClass = !compact
+		? 'mb-1.5 font-semibold text-sm'
+		: words || value === undefined
+			? 'mb-1 text-center font-semibold text-xs'
+			: 'sr-only';
+
 	return (
 		<fieldset>
-			<legend className="mb-1.5 font-semibold text-sm">{legend}</legend>
-			<div className={LAYOUTS[columns ?? 'row']}>
+			<legend className={legendClass}>{legend}</legend>
+			<div className={layout}>
 				{options.map((option) => (
 					<label
 						key={option.value}
 						title={option.label}
-						className="relative grid h-9 min-w-9 cursor-pointer touch-manipulation place-items-center rounded-full px-1 text-sm outline-ink hover:bg-surface has-checked:bg-surface has-checked:ring-2 has-checked:ring-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
+						className={`relative grid ${choice} cursor-pointer touch-manipulation place-items-center rounded-full outline-ink hover:bg-surface has-checked:bg-surface has-checked:ring-2 has-checked:ring-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2`}
 					>
 						<input
 							type="radio"
@@ -59,7 +79,7 @@ export function PresetGroup<T extends string | number>({
 							className="sr-only"
 						/>
 						{option.preview === undefined ? (
-							<span className="px-2">{option.label}</span>
+							<span className={compact ? 'px-1' : 'px-2'}>{option.label}</span>
 						) : (
 							<>
 								<span className="sr-only">{option.label}</span>
