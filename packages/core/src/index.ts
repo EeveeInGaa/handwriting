@@ -10,6 +10,8 @@ export {
 	replaceElementsCommand,
 } from './commands';
 export { createDocument, createStroke, DEFAULT_PAPER } from './create';
+export type { DocumentStats } from './document-stats';
+export { documentStats } from './document-stats';
 export type {
 	EditorSnapshot,
 	EditorStore,
