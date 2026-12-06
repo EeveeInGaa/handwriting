@@ -10,6 +10,7 @@ import {
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { createAnnouncer } from './announcer';
 import { createClearedHint } from './cleared-hint';
 import { createDocumentSize } from './document-size';
 import { createEditorActions } from './editor-actions';
@@ -79,19 +80,28 @@ const preferences = createPreferencesStore({
 	busy,
 	timers,
 });
+// The view starts fitted on every visit; it is not part of the document.
+const view = createViewStore();
+const announcer = createAnnouncer({
+	store,
+	selection,
+	preferences,
+	view,
+	timers,
+});
 const actions = createEditorActions({
 	store,
 	selection,
 	busy,
 	onCleared: hint.show,
+	because: announcer.because,
 });
+
 // The selection belongs to the selection tool: picking another tool drops it,
 // so its frame never shows next to a pen tip.
 preferences.subscribe(() => {
 	if (preferences.getSnapshot().tool !== 'select') selection.deselect();
 });
-// The view starts fitted on every visit; it is not part of the document.
-const view = createViewStore();
 const viewActions = createViewActions({ view, busy });
 const apple = isApplePlatform(navigator.platform);
 const taps = createFingerTapDetector();
@@ -112,6 +122,7 @@ createRoot(container).render(
 			view={view}
 			viewActions={viewActions}
 			hint={hint}
+			announcer={announcer}
 			taps={taps}
 			preferences={preferences}
 			palette={palette}

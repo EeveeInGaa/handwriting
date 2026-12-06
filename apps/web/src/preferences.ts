@@ -51,6 +51,13 @@ export type Preferences = {
 	readonly selection: SelectionPreferences;
 	readonly penOnly: PenOnlyMode;
 	readonly hand: Hand;
+	/**
+	 * Whether single keys (P, E, S, I, ?) act as shortcuts. They can be turned
+	 * off, so speech input and a resting hand on the keyboard never switch the
+	 * tool by accident (WCAG 2.1.4). Shortcuts with ⌘ or Ctrl and the named
+	 * keys (Escape, Delete) stay.
+	 */
+	readonly singleKeys: boolean;
 };
 
 export const PREFERENCES_KEY = 'handwriting:preferences';
@@ -69,6 +76,7 @@ export function defaultPreferences(palette: Palette): Preferences {
 		selection: DEFAULT_SELECTION,
 		penOnly: 'auto',
 		hand: 'right',
+		singleKeys: true,
 	};
 }
 
@@ -133,6 +141,7 @@ export function parsePreferences(
 		},
 		penOnly: oneOf(data.penOnly, PEN_ONLY_MODES, defaults.penOnly),
 		hand: oneOf(data.hand, HANDS, defaults.hand),
+		singleKeys: oneOf(data.singleKeys, [true, false], defaults.singleKeys),
 	};
 }
 
@@ -145,6 +154,7 @@ export function serializePreferences(preferences: Preferences): string {
 		selection: { shape: preferences.selection.shape },
 		penOnly: preferences.penOnly,
 		hand: preferences.hand,
+		singleKeys: preferences.singleKeys,
 	});
 }
 

@@ -6,6 +6,29 @@
 export const strings = {
 	appName: 'Handwriting',
 	canvasLabel: 'Drawing canvas',
+	/** Read after the canvas name: what is on it and how to work with it. */
+	canvasDescription: (strokes: number, tool: string): string =>
+		`${strokes === 0 ? 'Empty page.' : `${strokes} ${strokes === 1 ? 'stroke' : 'strokes'}.`} ${tool} tool active. Use a pen, a finger or the mouse on it. Tools and edits work with the keyboard; press question mark for the list of shortcuts.`,
+	/** Announced after a change of the page; `total` is the number of strokes afterwards. */
+	strokesTotal: (total: number): string =>
+		total === 0
+			? 'page empty'
+			: `${total} ${total === 1 ? 'stroke' : 'strokes'} on the page`,
+	strokesAdded: (count: number): string =>
+		count === 1 ? 'Stroke added' : `${count} strokes added`,
+	strokesRemoved: (count: number): string =>
+		count === 1 ? 'Stroke removed' : `${count} strokes removed`,
+	erased: 'Erased',
+	edited: 'Edited',
+	paperChanged: 'Paper changed',
+	undone: 'Undone',
+	redone: 'Redone',
+	selectionCleared: 'Selection cleared',
+	toolSelected: (name: string): string => `${name} tool`,
+	zoomAnnouncement: (zoom: number): string =>
+		zoom === 1 ? 'Whole page shown' : `Zoom ${Math.round(zoom * 100)}%`,
+	singleKeysOn: 'Single-key shortcuts on',
+	singleKeysOff: 'Single-key shortcuts off',
 	canvasActions: 'Canvas actions',
 	undo: 'Undo',
 	redo: 'Redo',
@@ -32,6 +55,41 @@ export const strings = {
 	infoTilt: 'Tilt x · y',
 	infoAzimuth: 'Azimuth',
 	infoAltitude: 'Altitude',
+	shortcuts: 'Keyboard shortcuts',
+	shortcutsKey: '?',
+	singleKeys: 'Single-key shortcuts',
+	singleKeysHint:
+		'P, E, S, I and ? work without a modifier key. Turn them off if speech input or a resting hand triggers them by accident.',
+	shortcutGroupTools: 'Tools',
+	shortcutGroupEdit: 'Edit',
+	shortcutGroupView: 'View',
+	shortcutGroupTouch: 'Touch and mouse',
+	shortcutNames: {
+		pen: 'Pen',
+		eraser: 'Eraser',
+		select: 'Select',
+		undo: 'Undo',
+		redo: 'Redo',
+		selectAll: 'Select all',
+		deselect: 'Deselect',
+		deleteSelection: 'Delete selection',
+		duplicate: 'Duplicate',
+		copy: 'Copy',
+		cut: 'Cut',
+		paste: 'Paste',
+		zoomIn: 'Zoom in',
+		zoomOut: 'Zoom out',
+		fit: 'Fit page',
+		info: 'Info panel',
+		shortcuts: 'This list',
+	},
+	touchNames: {
+		undo: 'Undo: tap with two fingers',
+		redo: 'Redo: tap with three fingers',
+		pinch: 'Zoom: pinch with two fingers',
+		wheel: 'Zoom: scroll while holding ⌘ or Ctrl',
+		scroll: 'Pan: scroll',
+	},
 	tools: 'Tools',
 	/** Names of the tools, keyed like `TOOLS`. */
 	toolNames: { pen: 'Pen', eraser: 'Eraser', select: 'Select' },

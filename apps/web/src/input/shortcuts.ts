@@ -14,6 +14,7 @@ export type ShortcutAction =
 	| 'zoomOut'
 	| 'fit'
 	| 'info'
+	| 'shortcuts'
 	| Tool;
 
 /** Single letters that pick a tool or toggle the info panel, without any modifier. */
@@ -23,6 +24,9 @@ const PLAIN_KEYS: Readonly<Record<string, ShortcutAction>> = {
 	s: 'select',
 	i: 'info',
 };
+
+/** `?` needs Shift on most layouts, so it is matched by the character it types. */
+const HELP_KEY = '?';
 
 /** Letters that act on the selection together with ⌘ or Ctrl, without Shift. */
 const CLIPBOARD_KEYS: Readonly<Record<string, ShortcutAction>> = {
@@ -92,20 +96,27 @@ function letterOf(input: KeyInput): string | undefined {
  * where Ctrl+Y is the usual redo key. ⌘A / Ctrl+A selects everything; C, X,
  * V and D with the same modifier copy, cut, paste and duplicate. Only
  * the platform's own modifier counts, and Alt never does. P, E and S without
- * any modifier pick the pen, the eraser and the selection tool, and I toggles
- * the info panel; Escape
+ * any modifier pick the pen, the eraser and the selection tool, I toggles
+ * the info panel and ? the list of shortcuts; with `singleKeys` off these
+ * single keys do nothing. Escape
  * deselects, Delete and Backspace delete the selection. ⌘+ / ⌘− zoom in and
  * out, ⌘0 fits the page (Ctrl elsewhere), in place of the browser's zoom.
  */
 export function shortcutFor(
 	input: KeyInput,
 	apple: boolean,
+	singleKeys = true,
 ): ShortcutAction | undefined {
 	const letter = letterOf(input);
-	if (!input.metaKey && !input.ctrlKey && !input.altKey && !input.shiftKey) {
-		const action = SELECTION_KEYS[input.key];
-		if (action !== undefined) return action;
-		return letter === undefined ? undefined : PLAIN_KEYS[letter];
+	if (!input.metaKey && !input.ctrlKey && !input.altKey) {
+		if (input.key === HELP_KEY) return singleKeys ? 'shortcuts' : undefined;
+		if (!input.shiftKey) {
+			const action = SELECTION_KEYS[input.key];
+			if (action !== undefined) return action;
+			return letter === undefined || !singleKeys
+				? undefined
+				: PLAIN_KEYS[letter];
+		}
 	}
 
 	const modifier = apple
@@ -163,11 +174,13 @@ export function attachShortcuts(
 	target: Window,
 	run: (action: ShortcutAction) => void,
 	apple: boolean,
+	/** Whether single keys count at the moment of the key press. */
+	singleKeys: () => boolean = () => true,
 ): () => void {
 	function onKeyDown(event: KeyboardEvent): void {
 		if (event.defaultPrevented || event.isComposing) return;
 		if (event.target instanceof Element && isTextEntry(event.target)) return;
-		const action = shortcutFor(event, apple);
+		const action = shortcutFor(event, apple, singleKeys());
 		if (action === undefined) return;
 		// Escape closes an open panel first; the browser does that only when
 		// the event is not cancelled, and the selection stays.

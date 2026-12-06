@@ -43,8 +43,7 @@ const KEY_SHORTCUTS = {
 /**
  * The paper of the page, fitting the page into view, undo, redo and clear,
  * stacked on the side opposite the tools. While strokes
- * are selected, a button to delete them joins them, and a status region
- * announces how many are selected.
+ * are selected, a button to delete them joins them.
  */
 export function CanvasActions({
 	store,
@@ -133,9 +132,6 @@ export function CanvasActions({
 					keyShortcuts="Delete Backspace"
 				/>
 			)}
-			<div role="status" className="sr-only">
-				{strings.selectedAnnouncement(selected)}
-			</div>
 			{/* Right after the clear button in the tab order, wherever it is shown. */}
 			<ClearedHint hint={hint} hand={hand} onUndo={undoClear} />
 		</fieldset>

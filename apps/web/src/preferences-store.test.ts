@@ -10,6 +10,7 @@ const initial: Preferences = {
 	selection: { shape: 'lasso' },
 	penOnly: 'auto',
 	hand: 'right',
+	singleKeys: true,
 };
 
 /** Timers that run only when the test advances them. */

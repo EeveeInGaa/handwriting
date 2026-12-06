@@ -21,6 +21,7 @@ export type PreferencesStore = {
 	setTool(tool: Tool): void;
 	setPenOnly(mode: PenOnlyMode): void;
 	setHand(hand: Hand): void;
+	setSingleKeys(on: boolean): void;
 	/** Called after a pen stroke: the first one turns `auto` pen-only into `on`. */
 	recordPenStroke(): void;
 };
@@ -118,6 +119,10 @@ export function createPreferencesStore(
 
 		setHand(hand) {
 			if (hand !== snapshot.hand) update({ ...snapshot, hand });
+		},
+
+		setSingleKeys(on) {
+			if (on !== snapshot.singleKeys) update({ ...snapshot, singleKeys: on });
 		},
 
 		recordPenStroke() {

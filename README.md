@@ -59,7 +59,9 @@ Details, priorities and status: [docs/features.md](docs/features.md).
 - [x] Undo and redo (shortcuts, two- and three-finger tap)
 - [x] Clear canvas, with undo
 - [x] Preferences saved locally
-- [x] Desktop shortcuts and tool keys
+- [x] Desktop shortcuts and tool keys (single keys can be switched off)
+- [x] Shortcut list
+- [x] Screen reader announcements and canvas description
 - [ ] Hold a key to erase temporarily
 - [x] Left-handed mode
 - [x] Hover preview of brush tip and eraser

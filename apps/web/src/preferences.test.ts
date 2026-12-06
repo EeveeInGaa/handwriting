@@ -24,6 +24,7 @@ const chosen: Preferences = {
 	selection: { shape: 'rectangle' },
 	penOnly: 'off',
 	hand: 'left',
+	singleKeys: false,
 };
 
 function memoryStorage(initial?: string): PreferencesStorage & {
@@ -79,6 +80,7 @@ describe('parsePreferences', () => {
 			selection: { shape: 'lasso' },
 			penOnly: 'on',
 			hand: 'right',
+			singleKeys: true,
 		});
 	});
 
@@ -103,6 +105,7 @@ describe('parsePreferences', () => {
 		expect(parsePreferences(text, palette)).toEqual({
 			...chosen,
 			hand: 'right',
+			singleKeys: true,
 		});
 	});
 
@@ -117,6 +120,7 @@ describe('parsePreferences', () => {
 
 		expect(parsePreferences(text, palette)).toEqual({
 			...chosen,
+			singleKeys: true,
 			eraser: { mode: 'whole', size: 16 },
 		});
 	});
@@ -132,6 +136,7 @@ describe('parsePreferences', () => {
 
 		expect(parsePreferences(text, palette)).toEqual({
 			...chosen,
+			singleKeys: true,
 			selection: { shape: 'lasso' },
 		});
 	});
@@ -151,10 +156,26 @@ describe('parsePreferences', () => {
 			selection: { ...chosen.selection, extra: true },
 			penOnly: 'off',
 			hand: 'left',
+			singleKeys: false,
 			theme: 'dark',
 		});
 
 		expect(parsePreferences(text, palette)).toEqual(chosen);
+	});
+
+	it('keeps single-key shortcuts on unless the record turns them off', () => {
+		const base = { version: 1, hand: 'left' };
+		expect(parsePreferences(JSON.stringify(base), palette).singleKeys).toBe(
+			true,
+		);
+		expect(
+			parsePreferences(JSON.stringify({ ...base, singleKeys: 'no' }), palette)
+				.singleKeys,
+		).toBe(true);
+		expect(
+			parsePreferences(JSON.stringify({ ...base, singleKeys: false }), palette)
+				.singleKeys,
+		).toBe(false);
 	});
 });
 
@@ -167,6 +188,7 @@ describe('defaultPreferences', () => {
 			selection: { shape: 'lasso' },
 			penOnly: 'auto',
 			hand: 'right',
+			singleKeys: true,
 		});
 	});
 });

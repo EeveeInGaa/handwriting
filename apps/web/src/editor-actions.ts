@@ -35,6 +35,8 @@ export type EditorActionsOptions = {
 	readonly busy: () => boolean;
 	/** Called after a clear that removed something, so the UI can offer to undo it. */
 	readonly onCleared?: () => void;
+	/** Names the cause of a change, so it can be announced as what it is. */
+	readonly because?: <T>(cause: 'undo' | 'redo' | 'clear', run: () => T) => T;
 };
 
 /**
@@ -47,12 +49,13 @@ export function createEditorActions(
 	options: EditorActionsOptions,
 ): EditorActions {
 	const { store, selection, busy, onCleared } = options;
+	const because = options.because ?? ((_cause, run) => run());
 
 	return {
-		undo: () => !busy() && store.undo(),
-		redo: () => !busy() && store.redo(),
+		undo: () => !busy() && because('undo', () => store.undo()),
+		redo: () => !busy() && because('redo', () => store.redo()),
 		clear() {
-			if (busy() || !store.clear()) return false;
+			if (busy() || !because('clear', () => store.clear())) return false;
 			onCleared?.();
 			return true;
 		},

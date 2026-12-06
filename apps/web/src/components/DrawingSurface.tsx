@@ -61,6 +61,8 @@ type DrawingSurfaceProps = {
 	readonly paperPalette: PaperPalette;
 	/** Measures input latency and frame rate for the info panel; costs nothing while off. */
 	readonly meter: PerfMeter;
+	/** Id of the text that describes the canvas for assistive technology. */
+	readonly descriptionId: string;
 };
 
 function readToken(name: string): string {
@@ -591,6 +593,7 @@ export function DrawingSurface({
 	preferences,
 	paperPalette,
 	meter,
+	descriptionId,
 }: DrawingSurfaceProps) {
 	const surfaceRef = useRef<HTMLDivElement>(null);
 	const staticRef = useRef<HTMLCanvasElement>(null);
@@ -636,6 +639,7 @@ export function DrawingSurface({
 			ref={surfaceRef}
 			role="img"
 			aria-label={strings.canvasLabel}
+			aria-describedby={descriptionId}
 			className="ink-surface absolute inset-0 cursor-none overflow-hidden bg-paper shadow-md ring-1 ring-edge"
 		>
 			<canvas

@@ -13,12 +13,16 @@ import {
 	useState,
 	useSyncExternalStore,
 } from 'react';
+import type { Announcer } from './announcer';
 import type { ClearedHint } from './cleared-hint';
 import { CanvasActions } from './components/CanvasActions';
+import { CanvasDescription } from './components/CanvasDescription';
 import { DrawingSurface } from './components/DrawingSurface';
 import { InfoButton } from './components/InfoButton';
 import { InfoPanel } from './components/InfoPanel';
+import { LiveRegion } from './components/LiveRegion';
 import { SelectionBar } from './components/SelectionBar';
+import { ShortcutsPanel } from './components/ShortcutsPanel';
 import { Tools } from './components/Tools';
 import type { DocumentSize } from './document-size';
 import type { EditorActions } from './editor-actions';
@@ -42,6 +46,8 @@ type AppProps = {
 	readonly view: ViewStore;
 	readonly viewActions: ViewActions;
 	readonly hint: ClearedHint;
+	/** Turns changes of the page into the text of the live region. */
+	readonly announcer: Announcer;
 	/** Two-finger taps anywhere undo, three-finger taps redo. */
 	readonly taps: FingerTapDetector;
 	readonly preferences: PreferencesStore;
@@ -70,6 +76,7 @@ export function App({
 	view,
 	viewActions,
 	hint,
+	announcer,
 	taps,
 	preferences,
 	palette,
@@ -81,6 +88,8 @@ export function App({
 	const mainRef = useRef<HTMLElement>(null);
 	const selectionPanelId = useId();
 	const infoPanelId = useId();
+	const shortcutsPanelId = useId();
+	const descriptionId = useId();
 	// Off at every start: nobody has to look at numbers to draw.
 	const [infoOpen, setInfoOpen] = useState(false);
 	const toggleInfo = useCallback(() => setInfoOpen((open) => !open), []);
@@ -102,6 +111,10 @@ export function App({
 						toggleInfo();
 						return;
 					}
+					if (action === 'shortcuts') {
+						document.getElementById(shortcutsPanelId)?.togglePopover();
+						return;
+					}
 					if (action === 'pen' || action === 'eraser' || action === 'select') {
 						preferences.setTool(action);
 						return;
@@ -121,8 +134,9 @@ export function App({
 					actions[action]();
 				},
 				apple,
+				() => preferences.getSnapshot().singleKeys,
 			),
-		[actions, viewActions, preferences, toggleInfo, apple],
+		[actions, viewActions, preferences, toggleInfo, apple, shortcutsPanelId],
 	);
 	useEffect(() => {
 		const root = mainRef.current;
@@ -166,6 +180,12 @@ export function App({
 						preferences={preferences}
 						paperPalette={paperPalette}
 						meter={meter}
+						descriptionId={descriptionId}
+					/>
+					<CanvasDescription
+						id={descriptionId}
+						announcer={announcer}
+						preferences={preferences}
 					/>
 					<SelectionBar
 						store={store}
@@ -200,6 +220,13 @@ export function App({
 					apple={apple}
 				/>
 			</div>
+			<LiveRegion announcer={announcer} />
+			<ShortcutsPanel
+				preferences={preferences}
+				apple={apple}
+				hand={hand}
+				panelId={shortcutsPanelId}
+			/>
 			<InfoButton
 				open={infoOpen}
 				onToggle={toggleInfo}

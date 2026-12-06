@@ -14,17 +14,13 @@ type ClearedHintProps = {
  * "Cleared · Undo", shown in the bottom corner of the free hand, where the
  * writing hand does not cover it. While
  * the pointer rests on its Undo button or the button has focus, the hint stays.
- * The status region stays in the page all the time, because screen readers only
- * announce changes inside a live region that already exists.
+ * Screen readers hear the clear from the app's live region, not from here.
  */
 export function ClearedHint({ hint, onUndo, hand }: ClearedHintProps) {
 	const visible = useSyncExternalStore(hint.subscribe, hint.getSnapshot);
 
 	return (
 		<>
-			<div role="status" className="sr-only">
-				{visible ? strings.clearedAnnouncement : ''}
-			</div>
 			{visible && (
 				<div
 					className={`fixed bottom-4 ${hand === 'left' ? 'right-4' : 'left-4'} flex items-center gap-1 whitespace-nowrap rounded-full bg-ink py-1 pr-1 pl-4 text-paper text-sm shadow-md`}

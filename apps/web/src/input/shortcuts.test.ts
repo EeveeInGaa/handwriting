@@ -165,3 +165,31 @@ describe('isTextEntry', () => {
 		expect(isTextEntry(null)).toBe(false);
 	});
 });
+
+describe('single-key shortcuts', () => {
+	it('picks tools and panels with plain keys, ? included', () => {
+		expect(shortcutFor(keys('p'), false)).toBe('pen');
+		expect(shortcutFor(keys('i'), false)).toBe('info');
+		expect(
+			shortcutFor({ ...keys('?'), code: 'Slash', shiftKey: true }, false),
+		).toBe('shortcuts');
+	});
+
+	it('ignores them when switched off, and keeps the keys that are not characters', () => {
+		for (const key of ['p', 'e', 's', 'i']) {
+			expect(shortcutFor(keys(key), false, false)).toBeUndefined();
+		}
+		expect(
+			shortcutFor(
+				{ ...keys('?'), code: 'Slash', shiftKey: true },
+				false,
+				false,
+			),
+		).toBeUndefined();
+		expect(shortcutFor(keys('Escape'), false, false)).toBe('deselect');
+		expect(shortcutFor(keys('Delete'), false, false)).toBe('deleteSelection');
+		expect(shortcutFor(keys('z', { ctrlKey: true }), false, false)).toBe(
+			'undo',
+		);
+	});
+});
