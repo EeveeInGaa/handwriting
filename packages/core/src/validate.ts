@@ -7,7 +7,7 @@ import type {
 	Paper,
 	StrokeStyle,
 } from './model';
-import { PAPER_PATTERNS, SCHEMA_VERSION } from './model';
+import { ANGLE_RANGES, PAPER_PATTERNS, SCHEMA_VERSION } from './model';
 
 export type DocumentErrorCode =
 	| 'invalid-json'
@@ -114,10 +114,34 @@ function readSample(
 		time,
 		pressure: asNumber(source.pressure, `${path}.pressure`, 0, 1),
 	};
-	const tiltX = readOptionalAngle(source, 'tiltX', path, -90, 90);
-	const tiltY = readOptionalAngle(source, 'tiltY', path, -90, 90);
-	const azimuth = readOptionalAngle(source, 'azimuth', path, 0, 2 * Math.PI);
-	const altitude = readOptionalAngle(source, 'altitude', path, 0, Math.PI / 2);
+	const tiltX = readOptionalAngle(
+		source,
+		'tiltX',
+		path,
+		ANGLE_RANGES.tilt.min,
+		ANGLE_RANGES.tilt.max,
+	);
+	const tiltY = readOptionalAngle(
+		source,
+		'tiltY',
+		path,
+		ANGLE_RANGES.tilt.min,
+		ANGLE_RANGES.tilt.max,
+	);
+	const azimuth = readOptionalAngle(
+		source,
+		'azimuth',
+		path,
+		ANGLE_RANGES.azimuth.min,
+		ANGLE_RANGES.azimuth.max,
+	);
+	const altitude = readOptionalAngle(
+		source,
+		'altitude',
+		path,
+		ANGLE_RANGES.altitude.min,
+		ANGLE_RANGES.altitude.max,
+	);
 	if (tiltX !== undefined) sample.tiltX = tiltX;
 	if (tiltY !== undefined) sample.tiltY = tiltY;
 	if (azimuth !== undefined) sample.azimuth = azimuth;

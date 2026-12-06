@@ -2,6 +2,7 @@ import { LIMITS } from './limits';
 import type { InkDocument } from './model';
 import type { DocumentError, DocumentResult } from './validate';
 import { validateDocument } from './validate';
+import { fromWire, toWire } from './wire';
 
 export type SerializeResult =
 	| { readonly ok: true; readonly json: string }
@@ -37,17 +38,20 @@ export function parseDocument(json: string): DocumentResult {
 			},
 		};
 	}
-	return validateDocument(value);
+	const decoded = fromWire(value);
+	return decoded.ok ? validateDocument(decoded.value) : decoded;
 }
 
 /**
- * Writes compact JSON. The document is validated first, so whatever this
- * returns can be loaded again by `parseDocument`.
+ * Writes compact JSON, with samples as arrays of rounded numbers (see
+ * `wire.ts`). The document is validated first, so whatever this returns can be
+ * loaded again by `parseDocument`. Loading gives back the rounded samples:
+ * rounding happens once, here, and never changes a document in memory.
  */
 export function serializeDocument(document: InkDocument): SerializeResult {
 	const result = validateDocument(document);
 	if (!result.ok) return result;
-	const json = JSON.stringify(result.document);
+	const json = JSON.stringify(toWire(result.document));
 	if (json.length > LIMITS.maxJsonLength) return tooLarge();
 	return { ok: true, json };
 }

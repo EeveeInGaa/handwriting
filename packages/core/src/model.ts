@@ -26,6 +26,16 @@ export type InkSample = {
 	readonly altitude?: number;
 };
 
+/** Allowed ranges of the pen angles, shared by validation and storage. */
+export const ANGLE_RANGES = {
+	/** Degrees. */
+	tilt: { min: -90, max: 90 },
+	/** Radians. */
+	azimuth: { min: 0, max: 2 * Math.PI },
+	/** Radians. */
+	altitude: { min: 0, max: Math.PI / 2 },
+} as const;
+
 export type StrokeStyle = {
 	/** Lowercase `#rrggbb`. Transparency lives in `opacity`. */
 	readonly color: HexColor;

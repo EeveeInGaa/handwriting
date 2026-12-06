@@ -1,8 +1,8 @@
 /**
  * Upper bounds enforced when a document is validated or loaded. They keep
  * untrusted or corrupt data from exhausting memory, and keep a document within
- * the roughly 5 MB that `localStorage` offers per origin. A serialized sample
- * takes 50 to 100 characters, so the sample and the text limits are of the same order.
+ * the roughly 5 MB that `localStorage` offers per origin. A stored sample
+ * takes about 25 to 50 characters, so the sample and the text limits are of the same order.
  */
 export const LIMITS = {
 	maxElements: 5_000,

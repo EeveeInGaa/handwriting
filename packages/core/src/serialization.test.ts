@@ -44,22 +44,22 @@ describe('serializeDocument', () => {
 	});
 
 	it('refuses a document whose JSON exceeds the text limit', () => {
-		// Full-precision numbers and all pen fields make samples as large as they get.
-		const heavySample = (time: number) => ({
-			x: Math.PI,
-			y: Math.E,
-			time,
-			pressure: Math.SQRT1_2,
-			tiltX: Math.PI * 10,
-			tiltY: -Math.E * 10,
-			azimuth: Math.PI,
-			altitude: Math.PI / 3,
+		// Huge coordinates are the longest numbers a valid sample can hold.
+		const heavySample = () => ({
+			x: -1e20,
+			y: -1e20,
+			time: 1e20,
+			pressure: 1,
+			tiltX: -90,
+			tiltY: -90,
+			azimuth: 6.283,
+			altitude: 1.57,
 		});
 		const heavy = documentWith(
-			...Array.from({ length: 4 }, (_, i) => ({
+			...Array.from({ length: 5 }, (_, i) => ({
 				...stroke(`s${i}`, 1),
-				samples: Array.from({ length: LIMITS.maxSamplesPerElement }, (_, t) =>
-					heavySample(t),
+				samples: Array.from({ length: LIMITS.maxSamplesPerElement }, () =>
+					heavySample(),
 				),
 			})),
 		);
@@ -68,10 +68,112 @@ describe('serializeDocument', () => {
 
 		expect(!result.ok && result.error.code).toBe('limit-exceeded');
 	});
+
+	it('writes each sample as an array of rounded numbers', () => {
+		const document = documentWith({
+			...stroke('a', 1),
+			samples: [
+				{
+					x: 10.123456,
+					y: 20.987654,
+					time: 16.7,
+					pressure: 0.123456,
+					tiltX: 12.34,
+					tiltY: -3.26,
+					azimuth: 1.23456,
+					altitude: 0.98765,
+				},
+			],
+		});
+
+		expect(serialized(document)).toContain(
+			'"samples":[[10.12,20.99,17,0.123,12.3,-3.3,1.235,0.988]]',
+		);
+	});
+
+	it('leaves out missing angles at the end and marks one in the middle', () => {
+		const document = documentWith({
+			...stroke('a', 1),
+			samples: [
+				{ x: 1, y: 2, time: 0, pressure: 0.5 },
+				{ x: 1, y: 2, time: 1, pressure: 0.5, tiltX: 5 },
+				{ x: 1, y: 2, time: 2, pressure: 0.5, azimuth: 1 },
+			],
+		});
+
+		expect(serialized(document)).toContain(
+			'"samples":[[1,2,0,0.5],[1,2,1,0.5,5],[1,2,2,0.5,null,null,1]]',
+		);
+	});
+
+	it('keeps a rounded angle inside the range that loading accepts', () => {
+		const document = documentWith({
+			...stroke('a', 1),
+			samples: [
+				{
+					x: 1,
+					y: 2,
+					time: 0,
+					pressure: 0.9999,
+					azimuth: 2 * Math.PI,
+					altitude: Math.PI / 2,
+				},
+			],
+		});
+
+		const parsed = parseDocument(serialized(document));
+
+		expect(parsed.ok).toBe(true);
+	});
+
+	it('moves no position by more than half a hundredth of a unit', () => {
+		const document = documentWith({
+			...stroke('a', 1),
+			samples: Array.from({ length: 200 }, (_, i) => ({
+				x: 512 + Math.sin(i) * 300 + i * 0.000123,
+				y: 512 + Math.cos(i * 1.3) * 300 - i * 0.000321,
+				time: i * 8.333,
+				pressure: 0.5,
+			})),
+		});
+
+		const parsed = parseDocument(serialized(document));
+
+		const loaded = parsed.ok ? parsed.document.elements[0]?.samples : [];
+		const original = document.elements[0]?.samples ?? [];
+		for (const [index, sample] of original.entries()) {
+			expect(
+				Math.abs((loaded?.[index]?.x ?? Number.NaN) - sample.x),
+			).toBeLessThanOrEqual(0.005 + 1e-9);
+			expect(
+				Math.abs((loaded?.[index]?.y ?? Number.NaN) - sample.y),
+			).toBeLessThanOrEqual(0.005 + 1e-9);
+		}
+	});
+
+	it('is much smaller than samples written as objects with full precision', () => {
+		const document = documentWith({
+			...stroke('a', 1),
+			samples: Array.from({ length: 500 }, (_, i) => ({
+				x: 100 + i * 0.37123456789,
+				y: 300 + Math.sin(i / 9) * 40,
+				time: i * 8.333333333333334,
+				pressure: 0.4 + (i % 7) * 0.0123456789,
+				tiltX: 12.3456789,
+				tiltY: -4.321987,
+				azimuth: 1.2345678,
+				altitude: 0.9876543,
+			})),
+		});
+
+		expect(serialized(document).length).toBeLessThan(
+			JSON.stringify(document).length / 3,
+		);
+	});
 });
 
 describe('parseDocument', () => {
-	it('restores exactly what was serialized, including pen data', () => {
+	it('restores what was serialized, including pen data, with rounded numbers', () => {
 		const ids = sequentialIds('s');
 		const withPen = createStroke(
 			[
@@ -98,6 +200,20 @@ describe('parseDocument', () => {
 		const original = {
 			...documentWith(withPen, createStroke(samples(4), STYLE, ids)),
 		};
+
+		const parsed = parseDocument(serialized(original));
+
+		expect(parsed.ok && parsed.document.elements[0]?.samples).toEqual([
+			{ x: 10.12, y: 20.5, time: 0, pressure: 0.25, tiltX: 12, tiltY: -3 },
+			{ x: 11, y: 21, time: 17, pressure: 0.5, azimuth: 1.5, altitude: 0.8 },
+		]);
+		expect(parsed.ok && parsed.document.elements[1]).toEqual(
+			original.elements[1],
+		);
+	});
+
+	it('restores a document of already rounded numbers exactly', () => {
+		const original = documentWith(stroke('a', 6), stroke('b', 2));
 
 		const parsed = parseDocument(serialized(original));
 
@@ -134,8 +250,8 @@ describe('parseDocument', () => {
 
 	it('reports where validation failed', () => {
 		const text = serialized(documentWith(stroke('a'))).replace(
-			'"pressure":0.5',
-			'"pressure":7',
+			'[0,0,0,0.5]',
+			'[0,0,0,7]',
 		);
 
 		const result = parseDocument(text);
@@ -143,6 +259,19 @@ describe('parseDocument', () => {
 		expect(!result.ok && result.error.path).toBe(
 			'elements[0].samples[0].pressure',
 		);
+	});
+
+	it('rejects a sample that is not an array of four to eight numbers', () => {
+		const text = serialized(documentWith(stroke('a')));
+
+		for (const sample of ['{"x":0,"y":0,"time":0,"pressure":0.5}', '[1,2,3]']) {
+			const result = parseDocument(text.replace('[0,0,0,0.5]', sample));
+
+			expect(!result.ok && result.error).toMatchObject({
+				code: 'invalid-structure',
+				path: 'elements[0].samples[0]',
+			});
+		}
 	});
 
 	it('does not let a __proto__ key from JSON reach the result', () => {

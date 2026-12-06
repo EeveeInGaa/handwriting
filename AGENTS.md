@@ -65,7 +65,7 @@ apps/web ──► packages/core
 ## Architecture rules
 
 - **Input** is normalized into `InkSample` (x, y, time, pressure, and tilt/azimuth/altitude when available) before it reaches `core`.
-- **Raw samples are the source of truth.** Smoothed points, paths and bounds are derived, cached per element (`WeakMap` keyed by the element), and never persisted.
+- **Raw samples are the source of truth.** Smoothed points, paths and bounds are derived, cached per element (`WeakMap` keyed by the element), and never persisted. Stored samples are rounded to a precision far below what a screen or a pen resolves (`docs/architecture.md`, D48).
 - **One shared centerline** per element serves rendering, hit-testing and erasing. Never compute geometry differently for one of them.
 - **Every document change is a command.** One gesture is one history entry. Undo and redo reuse the original IDs. Cancel restores exactly. History is capped.
 - **State** lives in an external store (`subscribe`/`getSnapshot`, read through `useSyncExternalStore` with narrow selectors). Never put per-pointer-sample data into React state.
