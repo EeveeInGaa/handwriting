@@ -1,7 +1,7 @@
 import { DEFAULT_PAPER } from './create';
 import type { Clock, IdGenerator, Timers } from './environment';
 import type { InkDocument, InkSample, Stroke, StrokeStyle } from './model';
-import { SCHEMA_VERSION } from './model';
+import { CANVAS_SIZE, SCHEMA_VERSION } from './model';
 
 export const STYLE: StrokeStyle = {
 	color: '#1a1a1a',
@@ -57,11 +57,11 @@ export function manualTimers(): Timers & { advance(ms: number): void } {
 	};
 }
 
-/** Samples on a diagonal, 8 ms apart. */
+/** Samples on a diagonal that wraps around the canvas, 8 ms apart. */
 export function samples(count: number): InkSample[] {
 	return Array.from({ length: count }, (_, i) => ({
-		x: i,
-		y: i * 2,
+		x: i % CANVAS_SIZE,
+		y: (i * 2) % CANVAS_SIZE,
 		time: i * 8,
 		pressure: 0.5,
 	}));

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { documentWith, stroke } from './fixtures';
 import { LIMITS } from './limits';
+import { CANVAS_SIZE } from './model';
 import { validateDocument } from './validate';
 
 function rejected(input: unknown) {
@@ -195,6 +196,23 @@ describe('validateDocument: sample values', () => {
 		expect(rejected(withSample({ [key]: value })).path).toBe(
 			`elements[0].samples[1].${key}`,
 		);
+	});
+
+	// A far-off position would cost almost unlimited work to turn into a line.
+	it.each([
+		['x', CANVAS_SIZE + 1.5],
+		['x', 1e9],
+		['y', -1.5],
+	])('rejects a position off the canvas: %s = %j', (key, value) => {
+		expect(rejected(withSample({ [key]: value })).path).toBe(
+			`elements[0].samples[1].${key}`,
+		);
+	});
+
+	it('accepts a position that misses the edge by a rounding error', () => {
+		const input = withSample({ x: CANVAS_SIZE + 1e-9, y: -1e-9 });
+
+		expect(validateDocument(input).ok).toBe(true);
 	});
 
 	it('rejects time that runs backwards within a stroke', () => {

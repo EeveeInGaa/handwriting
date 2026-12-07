@@ -9,6 +9,7 @@ import {
 	stroke,
 } from './fixtures';
 import { LIMITS } from './limits';
+import type { InkSample } from './model';
 import { parseDocument, serializeDocument } from './serialization';
 
 function serialized(document: Parameters<typeof serializeDocument>[0]): string {
@@ -43,29 +44,43 @@ describe('serializeDocument', () => {
 		expect(result.ok).toBe(false);
 	});
 
-	it('refuses a document whose JSON exceeds the text limit', () => {
-		// Huge coordinates are the longest numbers a valid sample can hold.
-		const heavySample = () => ({
-			x: -1e20,
-			y: -1e20,
-			time: 1e20,
-			pressure: 1,
-			tiltX: -90,
-			tiltY: -90,
-			azimuth: 6.283,
-			altitude: 1.57,
-		});
-		const heavy = documentWith(
-			...Array.from({ length: 5 }, (_, i) => ({
+	/** Strokes of the greatest length that all hold the same sample. */
+	function strokesOf(count: number, sample: InkSample) {
+		return documentWith(
+			...Array.from({ length: count }, (_, i) => ({
 				...stroke(`s${i}`, 1),
-				samples: Array.from({ length: LIMITS.maxSamplesPerElement }, () =>
-					heavySample(),
-				),
+				samples: new Array<InkSample>(LIMITS.maxSamplesPerElement).fill(sample),
 			})),
 		);
+	}
 
-		const result = serializeDocument(heavy);
+	const penSample: InkSample = {
+		x: 1023.45,
+		y: 1023.45,
+		time: 100_000,
+		pressure: 0.123,
+		tiltX: -45.5,
+		tiltY: -45.5,
+		azimuth: 6.283,
+		altitude: 1.234,
+	};
 
+	it('writes a page with the most pen samples a document may hold', () => {
+		const strokes = LIMITS.maxTotalSamples / LIMITS.maxSamplesPerElement;
+
+		expect(serializeDocument(strokesOf(strokes, penSample)).ok).toBe(true);
+	});
+
+	it('refuses a document whose JSON exceeds the text limit', () => {
+		// A huge time is the longest number a valid sample can hold.
+		const heavy = { ...penSample, time: 1e20 };
+		const strokes = Math.ceil(
+			LIMITS.maxJsonLength / (70 * LIMITS.maxSamplesPerElement),
+		);
+
+		const result = serializeDocument(strokesOf(strokes, heavy));
+
+		expect(!result.ok && result.error.path).toBe('');
 		expect(!result.ok && result.error.code).toBe('limit-exceeded');
 	});
 

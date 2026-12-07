@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import { addElementsCommand } from '../commands';
 import { createEditorStore } from '../editor-store';
-import { documentWith, fixedClock, STYLE, sequentialIds } from '../fixtures';
+import {
+	documentWith,
+	fixedClock,
+	STYLE,
+	sequentialIds,
+	stroke,
+} from '../fixtures';
+import { LIMITS } from '../limits';
 import type { InkSample, Stroke } from '../model';
 import { CANVAS_SIZE } from '../model';
 import { selectionBounds } from '../select';
-import { MIN_SELECTION_SIZE } from '../selection-transform';
+import { MIN_SELECTION_SIZE, selectionFrame } from '../selection-transform';
 import type { SelectionGestureSettings } from './selection-controller';
 import { createSelectionController } from './selection-controller';
 
@@ -355,6 +363,42 @@ describe('editing a selection', () => {
 			expect(store.getSnapshot().canUndo).toBe(false);
 		});
 
+		it('scaling down ink that reaches over the edge keeps every sample on the canvas', () => {
+			// A wide stroke ending on the right edge: its ink reaches past it.
+			const { store, selection } = setup();
+			store.clear();
+			store.execute(
+				addElementsCommand(store.getSnapshot().document, [
+					{
+						type: 'stroke',
+						id: 'edge',
+						style: { ...STYLE, width: 24 },
+						samples: [
+							{ x: 900, y: 300, time: 0, pressure: 0.5 },
+							{ x: 960, y: 400, time: 8, pressure: 0.5 },
+							{ x: CANVAS_SIZE, y: 320, time: 16, pressure: 0.5 },
+						],
+					},
+				]),
+			);
+			selection.selectAll();
+			const bounds = selectionBounds(
+				store.getSnapshot().document,
+				selection.getSnapshot().ids,
+			);
+			if (!bounds) throw new Error('fixture');
+			const { nw } = selectionFrame(bounds, LASSO.frame).handles;
+
+			selection.begin(nw, LASSO);
+			selection.move([{ x: (nw.x + bounds.maxX) / 2, y: 350 }]);
+			expect(selection.end()).toBe(true);
+
+			for (const sample of store.getSnapshot().document.elements[0]?.samples ??
+				[]) {
+				expect(sample.x).toBeLessThanOrEqual(CANVAS_SIZE + 1e-9);
+			}
+		});
+
 		it('scaling stops where the selection would leave the canvas', () => {
 			const { store, selection } = selectedSetup();
 			selection.begin({ x: 208, y: 208 }, LASSO);
@@ -498,5 +542,64 @@ describe('editing a straight line', () => {
 		selection.move([{ x: 200, y: 450 }]);
 		expect(selection.getLive()).toMatchObject({ kind: 'move' });
 		selection.cancel();
+	});
+});
+
+describe('a full page', () => {
+	function pageOf(...elements: Stroke[]) {
+		const store = createEditorStore({
+			clock: fixedClock(5000),
+			document: documentWith(...elements),
+		});
+		let refused = 0;
+		const selection = createSelectionController({
+			store,
+			nextId: sequentialIds('copy'),
+			onPageFull: () => refused++,
+		});
+		const count = () => store.getSnapshot().document.elements.length;
+		return { store, selection, count, refused: () => refused };
+	}
+
+	const crowd = Array.from({ length: LIMITS.maxElements - 1 }, (_, i) =>
+		stroke(`s${i}`, 1),
+	);
+
+	it('takes copies up to the stroke limit and refuses the next one', () => {
+		const { selection, count, refused } = pageOf(...crowd);
+		selection.begin({ x: 0, y: 0 }, LASSO);
+		selection.end();
+
+		expect(selection.duplicate()).toBe(true);
+		expect(count()).toBe(LIMITS.maxElements);
+		expect(selection.duplicate()).toBe(false);
+		expect(count()).toBe(LIMITS.maxElements);
+		expect(refused()).toBe(1);
+	});
+
+	it('refuses copies that would exceed the sample limit, without an undo step', () => {
+		const long = Array.from(
+			{ length: LIMITS.maxTotalSamples / LIMITS.maxSamplesPerElement },
+			(_, i) => stroke(`long${i}`, LIMITS.maxSamplesPerElement),
+		);
+		const { store, selection, refused } = pageOf(...long);
+		selection.selectAll();
+
+		expect(selection.duplicate()).toBe(false);
+		expect(refused()).toBe(1);
+		expect(store.getSnapshot().canUndo).toBe(false);
+	});
+
+	it('a refused paste keeps the clipboard, so a later paste lands where it should', () => {
+		const { store, selection } = pageOf(...crowd, stroke('last', 1));
+		selection.selectAll();
+		selection.copy();
+		expect(selection.paste()).toBe(false);
+
+		store.clear();
+		expect(selection.paste()).toBe(true);
+
+		const [first] = store.getSnapshot().document.elements;
+		expect(first?.samples[0]).toMatchObject({ x: 16, y: 16 });
 	});
 });

@@ -9,7 +9,7 @@ import {
 	intersectBounds,
 	unionBounds,
 } from './geometry/bounds';
-import { pointInPolygon } from './geometry/polygon';
+import { lineMeetsOutline, pointInPolygon } from './geometry/polygon';
 import type { Bounds, Point } from './geometry/types';
 import type { DocumentElement, InkDocument, Stroke } from './model';
 import { CANVAS_SIZE } from './model';
@@ -43,8 +43,9 @@ export function strokeAt(
  * The ids of the strokes that the polygon reaches, in document order: any
  * part of their centerline lies inside it. A lasso that catches only the end
  * of a stroke selects the whole stroke, so everything that shows as caught
- * moves with the selection. The centerline has about one point per unit along
- * its length, so testing its points finds even a short part inside.
+ * moves with the selection. Points of a long straight section can lie many
+ * units apart, so a line that only passes through is found by the segments
+ * that meet the outline.
  */
 export function strokesInside(
 	document: InkDocument,
@@ -59,7 +60,10 @@ export function strokesInside(
 			continue;
 		}
 		const line = getCenterline(element);
-		if (line.some((point) => pointInPolygon(point, polygon))) {
+		if (
+			line.some((point) => pointInPolygon(point, polygon)) ||
+			lineMeetsOutline(line, polygon)
+		) {
 			ids.push(element.id);
 		}
 	}

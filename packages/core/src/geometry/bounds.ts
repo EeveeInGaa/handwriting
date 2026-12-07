@@ -67,3 +67,11 @@ export function boundsContainPoint(bounds: Bounds, point: Point): boolean {
 		point.y <= bounds.maxY
 	);
 }
+
+/** The nearest point on the canvas. */
+export function clampToCanvas(point: Point): Point {
+	return {
+		x: Math.min(CANVAS_SIZE, Math.max(0, point.x)),
+		y: Math.min(CANVAS_SIZE, Math.max(0, point.y)),
+	};
+}

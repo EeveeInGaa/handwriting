@@ -1,4 +1,5 @@
 import { addElementsCommand } from '../commands';
+import { hasRoomFor } from '../document-stats';
 import type { EditorStore } from '../editor-store';
 import type { IdGenerator } from '../environment';
 import { boundsContainPoint, expandBounds } from '../geometry/bounds';
@@ -106,6 +107,8 @@ export type SelectionControllerOptions = {
 	readonly store: EditorStore;
 	/** Ids for duplicated and pasted strokes. */
 	readonly nextId: IdGenerator;
+	/** Called when copies were not added because the page cannot hold them. */
+	readonly onPageFull?: () => void;
 };
 
 /**
@@ -133,6 +136,7 @@ export type SelectionControllerOptions = {
  * objects, which never change, so a later edit of the originals does not
  * change what is pasted. Every edit is one history entry; duplicated and
  * pasted copies become the selection, so they can be dragged away at once.
+ * Copies that would exceed the limits of a page are not added at all.
  */
 export type SelectionController = {
 	getSnapshot(): SelectionSnapshot;
@@ -215,7 +219,7 @@ function sameIds(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
 export function createSelectionController(
 	options: SelectionControllerOptions,
 ): SelectionController {
-	const { store, nextId } = options;
+	const { store, nextId, onPageFull } = options;
 	let snapshot: SelectionSnapshot = { ids: new Set(), canPaste: false };
 	let clipboard: readonly Stroke[] = [];
 	let gesture: Gesture | undefined;
@@ -252,6 +256,13 @@ export function createSelectionController(
 		return true;
 	}
 
+	/** Whether copies of these strokes fit on the page; reports it when they do not. */
+	function fits(strokes: readonly Stroke[]): boolean {
+		if (hasRoomFor(store.getSnapshot().document, strokes)) return true;
+		onPageFull?.();
+		return false;
+	}
+
 	/** Adds the copies on top of the document as one history entry and selects them. */
 	function addCopies(copies: readonly Stroke[]): boolean {
 		const { document } = store.getSnapshot();
@@ -263,6 +274,9 @@ export function createSelectionController(
 
 	/** Ids of strokes that left the document leave the selection too. */
 	function prune(): void {
+		// Runs after every store change, also after each stroke and erasing
+		// frame, so without a selection it must not walk the document.
+		if (snapshot.ids.size === 0) return;
 		const { elements } = store.getSnapshot().document;
 		const existing = new Set(elements.map((element) => element.id));
 		const kept = new Set([...snapshot.ids].filter((id) => existing.has(id)));
@@ -518,7 +532,7 @@ export function createSelectionController(
 		},
 
 		paste() {
-			if (clipboard.length === 0) return false;
+			if (clipboard.length === 0 || !fits(clipboard)) return false;
 			const copies = copyStrokes(clipboard, nextId);
 			setClipboard(copies);
 			return addCopies(copies);
@@ -529,7 +543,7 @@ export function createSelectionController(
 				store.getSnapshot().document,
 				snapshot.ids,
 			);
-			if (strokes.length === 0) return false;
+			if (strokes.length === 0 || !fits(strokes)) return false;
 			return addCopies(copyStrokes(strokes, nextId));
 		},
 

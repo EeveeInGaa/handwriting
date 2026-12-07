@@ -118,6 +118,25 @@ export function drawStrokes(
 }
 
 /**
+ * The strokes `after` has on top of `before`, when that is all that changed on
+ * the page: a layer showing `before` then only needs those drawn over it,
+ * however many strokes lie under them. `undefined` for any other change.
+ */
+export function appendedStrokes(
+	before: InkDocument,
+	after: InkDocument,
+): readonly Stroke[] | undefined {
+	if (
+		after.paper !== before.paper ||
+		after.elements.length <= before.elements.length ||
+		!before.elements.every((element, i) => after.elements[i] === element)
+	) {
+		return undefined;
+	}
+	return after.elements.slice(before.elements.length);
+}
+
+/**
  * Draws the paper with its pattern and every committed stroke. Called only
  * when the document or the view changes, never per pointer event. Opacity
  * applies to a whole stroke at once, so its overlapping segments do not

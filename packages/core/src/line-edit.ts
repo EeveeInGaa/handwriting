@@ -1,8 +1,8 @@
 import type { ElementsCommand } from './commands';
 import { replaceElementsCommand } from './commands';
+import { clampToCanvas } from './geometry/bounds';
 import type { Point } from './geometry/types';
 import type { InkDocument, Stroke } from './model';
-import { CANVAS_SIZE } from './model';
 import { selectedStrokes } from './select';
 import type { SnapTargets } from './snap';
 import { snapTargets } from './snap';
@@ -79,13 +79,6 @@ export type DraggedLine = {
 	/** Where the end snapped to an end of a stroke or the grid, for the ring. */
 	readonly snap: Point | undefined;
 };
-
-function clampToCanvas(point: Point): Point {
-	return {
-		x: Math.min(CANVAS_SIZE, Math.max(0, point.x)),
-		y: Math.min(CANVAS_SIZE, Math.max(0, point.y)),
-	};
-}
 
 /**
  * Moves one end of a line to the pointer. It snaps exactly as an end does

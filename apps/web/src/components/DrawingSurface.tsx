@@ -26,7 +26,11 @@ import type { SelectionOverlay } from '../canvas/live-layer';
 import { createLiveLayer } from '../canvas/live-layer';
 import type { PaperStyle } from '../canvas/paper';
 import type { ScratchLayer } from '../canvas/static-layer';
-import { drawStaticLayer } from '../canvas/static-layer';
+import {
+	appendedStrokes,
+	drawStaticLayer,
+	drawStrokes,
+} from '../canvas/static-layer';
 import { hoverTip } from '../hover-tip';
 import type { FingerTapDetector } from '../input/finger-taps';
 import { eraserTool, penTool, selectionTool } from '../input/ink-tools';
@@ -237,6 +241,24 @@ function mountSurface(
 			staticDocument(drawnDocument),
 			paperStyle(drawnDocument),
 		);
+	}
+
+	/**
+	 * Brings the static layer up to date with a changed document. A new stroke
+	 * on top, by far the most common change, is drawn over what is there.
+	 */
+	function updateStatic(): void {
+		const next = store.getSnapshot().document;
+		const added =
+			drawnWithoutSelection || moving()
+				? undefined
+				: appendedStrokes(drawnDocument, next);
+		if (added === undefined) {
+			drawStatic();
+			return;
+		}
+		drawnDocument = next;
+		drawStrokes(staticContext, scratch, view, added);
 	}
 
 	/**
@@ -503,12 +525,15 @@ function mountSurface(
 		watchPixelRatio();
 	}
 
-	// A commit redraws the static layer and clears the live layer in the same
+	// A commit updates the static layer and clears the live layer in the same
 	// task, so no frame shows the stroke twice or not at all.
 	const unsubscribe = store.subscribe(() => {
-		if (store.getSnapshot().document !== drawnDocument) drawStatic();
+		if (store.getSnapshot().document !== drawnDocument) updateStatic();
 		drawLive();
 	});
+	// A browser may discard what a canvas holds, for example to free graphics
+	// memory. Appending would never bring the older strokes back.
+	staticCanvas.addEventListener('contextrestored', drawStatic);
 	// A hold turns the stroke into a straight line without a pointer event.
 	const unsubscribePen = pen.subscribe(scheduleFrame);
 	// Picking another tool or setting while hovering (P, E, S) updates the tip.
@@ -570,6 +595,7 @@ function mountSurface(
 		unsubscribeView();
 		observer.disconnect();
 		ratioQuery?.removeEventListener('change', onRatioChange);
+		staticCanvas.removeEventListener('contextrestored', drawStatic);
 		cancelAnimationFrame(frame);
 	};
 }

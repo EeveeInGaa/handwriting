@@ -3,7 +3,7 @@ import type { ElementsCommand } from './commands';
 import { replaceElementsCommand } from './commands';
 import type { Affine } from './geometry/affine';
 import { applyAffine, rotationAbout, scalingAbout } from './geometry/affine';
-import { boundsContainPoint } from './geometry/bounds';
+import { boundsContainPoint, clampToCanvas } from './geometry/bounds';
 import { convexHull } from './geometry/hull';
 import type { Bounds, Point } from './geometry/types';
 import { LIMITS } from './limits';
@@ -58,13 +58,6 @@ export const ROTATION_SNAP = (4 * Math.PI) / 180;
 
 const QUARTER_TURN = Math.PI / 2;
 const FULL_TURN = 2 * Math.PI;
-
-function clampToCanvas(point: Point): Point {
-	return {
-		x: Math.min(CANVAS_SIZE, Math.max(0, point.x)),
-		y: Math.min(CANVAS_SIZE, Math.max(0, point.y)),
-	};
-}
 
 /**
  * The frame around the selected ink and its handles. Handles are kept on the
@@ -125,8 +118,19 @@ export function handleAt(
 	return best;
 }
 
-/** The corner opposite a scale handle: it stays in place while scaling. */
+/**
+ * The corner opposite a scale handle: it stays in place while scaling. Ink can
+ * reach half its width over the canvas edge; the corner is then taken on the
+ * edge, because scaling down around a point outside would push samples out too.
+ */
 export function scaleAnchor(
+	bounds: Bounds,
+	handle: Exclude<SelectionHandle, 'rotate'>,
+): Point {
+	return clampToCanvas(oppositeCorner(bounds, handle));
+}
+
+function oppositeCorner(
 	bounds: Bounds,
 	handle: Exclude<SelectionHandle, 'rotate'>,
 ): Point {

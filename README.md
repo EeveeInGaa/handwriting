@@ -1,6 +1,6 @@
 # Handwriting
 
-A fun little browser app to paint and write.
+A fun little browser app to paint and write. It runs best on a tablet or a desktop.
 
 ## Stack
 

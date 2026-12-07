@@ -44,6 +44,45 @@ describe('recordEntry', () => {
 		expect(next.past).toEqual([first, third]);
 	});
 
+	it('drops the oldest entries once what they removed exceeds the sample budget', () => {
+		const removals = ['a', 'b', 'c'].map(
+			(id): HistoryEntry => [clearCommand(documentWith(stroke(id, 4)))],
+		);
+
+		const history = removals.reduce(
+			(current, entry) => recordEntry(current, entry, 10, 8),
+			EMPTY_HISTORY,
+		);
+
+		expect(history.past).toEqual(removals.slice(1));
+	});
+
+	it('keeps the newest entry even when it alone exceeds the sample budget', () => {
+		const [small] = entries(1);
+		if (!small) throw new Error('fixture');
+		const large = [clearCommand(documentWith(stroke('large', 20)))];
+
+		const history = recordEntry(
+			recordEntry(EMPTY_HISTORY, small, 10, 8),
+			large,
+			10,
+			8,
+		);
+
+		expect(history.past).toEqual([large]);
+	});
+
+	it('counts no samples for drawing, because added strokes are on the page', () => {
+		const drawn = entries(4);
+
+		const history = drawn.reduce(
+			(current, entry) => recordEntry(current, entry, 10, 1),
+			EMPTY_HISTORY,
+		);
+
+		expect(history.past).toEqual(drawn);
+	});
+
 	it('leaves the previous history unchanged', () => {
 		const [entry] = entries(1);
 		if (!entry) throw new Error('fixture');

@@ -21,6 +21,7 @@ import { DrawingSurface } from './components/DrawingSurface';
 import { InfoButton } from './components/InfoButton';
 import { InfoPanel } from './components/InfoPanel';
 import { LiveRegion } from './components/LiveRegion';
+import { PageFullNotice } from './components/PageFullNotice';
 import { SelectionBar } from './components/SelectionBar';
 import { ShortcutsPanel } from './components/ShortcutsPanel';
 import { Tools } from './components/Tools';
@@ -29,6 +30,7 @@ import type { EditorActions } from './editor-actions';
 import type { FingerTapDetector } from './input/finger-taps';
 import { attachFingerTaps } from './input/finger-taps';
 import { attachShortcuts } from './input/shortcuts';
+import type { PageFullNotice as PageFullNoticeStore } from './page-full-notice';
 import type { PaperPalette } from './paper-presets';
 import type { Palette } from './pen-presets';
 import type { PerfMeter } from './perf-meter';
@@ -46,6 +48,8 @@ type AppProps = {
 	readonly view: ViewStore;
 	readonly viewActions: ViewActions;
 	readonly hint: ClearedHint;
+	/** Shows that pasting or duplicating did not fit on the page. */
+	readonly pageFull: PageFullNoticeStore;
 	/** Turns changes of the page into the text of the live region. */
 	readonly announcer: Announcer;
 	/** Two-finger taps anywhere undo, three-finger taps redo. */
@@ -76,6 +80,7 @@ export function App({
 	view,
 	viewActions,
 	hint,
+	pageFull,
 	announcer,
 	taps,
 	preferences,
@@ -240,6 +245,7 @@ export function App({
 					apple={apple}
 				/>
 			</div>
+			<PageFullNotice notice={pageFull} hand={hand} />
 			<LiveRegion announcer={announcer} />
 			<ShortcutsPanel
 				preferences={preferences}

@@ -72,6 +72,37 @@ describe('strokesInside', () => {
 		expect(strokesInside(document, left(95))).toEqual([]);
 	});
 
+	it('selects a long straight stroke that a small rectangle only crosses', () => {
+		// Drawn without smoothing, its centerline has points 16 units apart.
+		const long: Stroke = {
+			type: 'stroke',
+			id: 'long',
+			style: { ...STYLE, smoothing: 0 },
+			samples: [
+				{ x: 0, y: 512, time: 0, pressure: 0.5 },
+				{ x: 1024, y: 512, time: 8, pressure: 0.5 },
+			],
+		};
+		const across = rectanglePolygon({ x: 100, y: 500 }, { x: 108, y: 524 });
+
+		expect(strokesInside(documentWith(long), across)).toEqual(['long']);
+	});
+
+	it('leaves a stroke whose bounds overlap but whose line stays outside', () => {
+		const diagonal: Stroke = {
+			type: 'stroke',
+			id: 'diagonal',
+			style: { ...STYLE, smoothing: 0 },
+			samples: [
+				{ x: 0, y: 0, time: 0, pressure: 0.5 },
+				{ x: 1000, y: 1000, time: 8, pressure: 0.5 },
+			],
+		};
+		const beside = rectanglePolygon({ x: 700, y: 100 }, { x: 710, y: 110 });
+
+		expect(strokesInside(documentWith(diagonal), beside)).toEqual([]);
+	});
+
 	it('works with a rectangle drawn in any direction', () => {
 		const reversed = rectanglePolygon({ x: 300, y: 150 }, { x: 50, y: 50 });
 		expect(strokesInside(document, reversed)).toEqual(['top']);

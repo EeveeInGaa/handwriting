@@ -4,7 +4,7 @@ import type { RecordingContext } from './fake-context';
 import { createRecordingContext } from './fake-context';
 import type { PaperStyle } from './paper';
 import type { ScratchLayer } from './static-layer';
-import { drawStaticLayer } from './static-layer';
+import { appendedStrokes, drawStaticLayer } from './static-layer';
 
 function stroke(
 	id: string,
@@ -262,5 +262,36 @@ describe('drawStaticLayer', () => {
 				'drawImage(scratch,27,27,66,26,27,27,66,26)',
 			);
 		});
+	});
+});
+
+describe('appendedStrokes', () => {
+	const first = stroke('a', [{ x: 1, y: 1 }]);
+	const second = stroke('b', [{ x: 2, y: 2 }]);
+	const page = documentWith(first);
+
+	it('names the strokes that were added on top', () => {
+		const after = { ...page, elements: [first, second] };
+
+		expect(appendedStrokes(page, after)).toEqual([second]);
+	});
+
+	it.each([
+		['a stroke was added underneath', [second, first]],
+		['a stroke was replaced', [stroke('a', [{ x: 9, y: 9 }]), second]],
+		['a stroke was removed', []],
+		['the elements stayed', [first]],
+	])('gives up when %s', (_, elements) => {
+		expect(appendedStrokes(page, { ...page, elements })).toBeUndefined();
+	});
+
+	it('gives up when the paper changed too', () => {
+		const after: InkDocument = {
+			...page,
+			paper: { pattern: 'dots' },
+			elements: [first, second],
+		};
+
+		expect(appendedStrokes(page, after)).toBeUndefined();
 	});
 });

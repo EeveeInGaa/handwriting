@@ -7,7 +7,12 @@ import type {
 	Paper,
 	StrokeStyle,
 } from './model';
-import { ANGLE_RANGES, PAPER_PATTERNS, SCHEMA_VERSION } from './model';
+import {
+	ANGLE_RANGES,
+	CANVAS_SIZE,
+	PAPER_PATTERNS,
+	SCHEMA_VERSION,
+} from './model';
 
 export type DocumentErrorCode =
 	| 'invalid-json'
@@ -73,15 +78,6 @@ function asNumber(
 	return value;
 }
 
-function asFiniteNumber(value: unknown, path: string): number {
-	return asNumber(
-		value,
-		path,
-		Number.NEGATIVE_INFINITY,
-		Number.POSITIVE_INFINITY,
-	);
-}
-
 function readOptionalAngle(
 	source: Record<string, unknown>,
 	key: 'tiltX' | 'tiltY' | 'azimuth' | 'altitude',
@@ -92,6 +88,17 @@ function readOptionalAngle(
 	const value = source[key];
 	if (value === undefined) return undefined;
 	return asNumber(value, `${path}.${key}`, min, max);
+}
+
+/**
+ * Positions may miss the canvas by floating point errors of clipping and
+ * transforming, never by more. A far-off position would cost almost unlimited
+ * work to turn into a centerline.
+ */
+const POSITION_RANGE = { min: -1, max: CANVAS_SIZE + 1 } as const;
+
+function asPosition(value: unknown, path: string): number {
+	return asNumber(value, path, POSITION_RANGE.min, POSITION_RANGE.max);
 }
 
 function readSample(
@@ -109,8 +116,8 @@ function readSample(
 	const sample: {
 		-readonly [K in keyof InkSample]: InkSample[K];
 	} = {
-		x: asFiniteNumber(source.x, `${path}.x`),
-		y: asFiniteNumber(source.y, `${path}.y`),
+		x: asPosition(source.x, `${path}.x`),
+		y: asPosition(source.y, `${path}.y`),
 		time,
 		pressure: asNumber(source.pressure, `${path}.pressure`, 0, 1),
 	};

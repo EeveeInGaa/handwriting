@@ -13,6 +13,7 @@ import {
 	createAnnouncer,
 	ZOOM_DELAY,
 } from './announcer';
+import { createPageFullNotice } from './page-full-notice';
 import { defaultPreferences } from './preferences';
 import { createPreferencesStore } from './preferences-store';
 
@@ -68,11 +69,13 @@ function setup() {
 		busy: () => false,
 		timers,
 	});
+	const pageFull = createPageFullNotice({ store, timers });
 	const announcer = createAnnouncer({
 		store,
 		selection,
 		preferences,
 		view,
+		pageFull,
 		timers,
 	});
 
@@ -93,6 +96,7 @@ function setup() {
 		view,
 		preferences,
 		announcer,
+		pageFull,
 		drawStroke,
 		message,
 		advance,
@@ -168,6 +172,12 @@ describe('createAnnouncer', () => {
 		advance(ZOOM_DELAY);
 		advance(ANNOUNCE_DELAY);
 		expect(announcer.getSnapshot().message).toBe('');
+	});
+
+	it('says when copies did not fit on the page', () => {
+		const { pageFull, message } = setup();
+		pageFull.show();
+		expect(message()).toBe('Page full, nothing was added');
 	});
 
 	it('announces switching single-key shortcuts', () => {

@@ -16,6 +16,7 @@ import { createDocumentSize } from './document-size';
 import { createEditorActions } from './editor-actions';
 import { createFingerTapDetector } from './input/finger-taps';
 import { isApplePlatform } from './input/shortcuts';
+import { createPageFullNotice } from './page-full-notice';
 import { readPaperPalette } from './paper-presets';
 import { readPalette } from './pen-presets';
 import { createPerfMeter } from './perf-meter';
@@ -59,7 +60,12 @@ const timers: Timers = {
 const store = createEditorStore({ clock: { now: () => Date.now() } });
 const pen = createPenController({ store, nextId, timers });
 const eraser = createEraserController({ store, nextId });
-const selection = createSelectionController({ store, nextId });
+const pageFull = createPageFullNotice({ store, timers });
+const selection = createSelectionController({
+	store,
+	nextId,
+	onPageFull: pageFull.show,
+});
 /** Whether a stroke, an erasing movement or a selection gesture is in progress. */
 const busy = (): boolean =>
 	pen.getLive() !== undefined ||
@@ -87,6 +93,7 @@ const announcer = createAnnouncer({
 	selection,
 	preferences,
 	view,
+	pageFull,
 	timers,
 });
 const actions = createEditorActions({
@@ -122,6 +129,7 @@ createRoot(container).render(
 			view={view}
 			viewActions={viewActions}
 			hint={hint}
+			pageFull={pageFull}
 			announcer={announcer}
 			taps={taps}
 			preferences={preferences}

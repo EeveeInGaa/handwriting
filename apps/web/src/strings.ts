@@ -36,6 +36,7 @@ export const strings = {
 	cleared: 'Cleared',
 	undoClear: 'Undo clear',
 	clearedAnnouncement: 'Canvas cleared',
+	pageFull: 'Page full, nothing was added',
 	fitPage: 'Fit page',
 	info: 'Info',
 	infoKey: 'I',

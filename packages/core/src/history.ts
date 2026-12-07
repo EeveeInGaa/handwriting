@@ -2,11 +2,17 @@ import type { Command } from './commands';
 import { applyCommand, revertCommand } from './commands';
 import type { InkDocument } from './model';
 
-/**
- * Default number of undo steps. Entries hold references to immutable elements,
- * never copies, so even a cleared large document costs little memory per entry.
- */
+/** Default number of undo steps. */
 export const HISTORY_LIMIT = 100;
+
+/**
+ * How many samples the undo steps may keep alive beyond the page. Moving,
+ * rotating, scaling or mirroring replaces every selected stroke, so a hundred
+ * such edits of a full page would hold a hundred copies of it. A retained
+ * sample and its derived geometry take roughly 400 bytes, which puts the
+ * ceiling at a few hundred megabytes.
+ */
+export const HISTORY_SAMPLE_BUDGET = 1_000_000;
 
 /** Everything one edit changed, as commands applied in order. A gesture records one command: its net change. */
 export type HistoryEntry = readonly Command[];
@@ -23,16 +29,44 @@ export type History = {
 export const EMPTY_HISTORY: History = { past: [], future: [] };
 
 /**
+ * The samples of the elements an entry removed. The page no longer holds those
+ * elements, so the entry is what keeps them in memory; added elements are on
+ * the page. A restyled stroke shares its samples with the old one but gets
+ * derived geometry of its own, so it counts like any other.
+ */
+function removedSamples(entry: HistoryEntry): number {
+	let samples = 0;
+	for (const command of entry) {
+		for (const { element } of command.removed)
+			samples += element.samples.length;
+	}
+	return samples;
+}
+
+/**
  * Adds an entry for a new edit. A new edit makes the redo stack meaningless, so
- * it is dropped. Beyond `limit` entries the oldest ones fall off.
+ * it is dropped. Beyond `limit` entries, or beyond `sampleBudget` removed
+ * samples, the oldest ones fall off. The newest entry always stays, so the
+ * last edit can be undone however large it is.
  */
 export function recordEntry(
 	history: History,
 	entry: HistoryEntry,
 	limit: number,
+	sampleBudget: number = HISTORY_SAMPLE_BUDGET,
 ): History {
 	const past = [...history.past, entry];
-	return { past: past.slice(Math.max(0, past.length - limit)), future: [] };
+	const oldest = Math.max(0, past.length - limit);
+	let first = past.length;
+	let held = 0;
+	while (first > oldest) {
+		const candidate = past[first - 1];
+		if (candidate === undefined) break;
+		held += removedSamples(candidate);
+		if (held > sampleBudget && first < past.length) break;
+		first--;
+	}
+	return { past: past.slice(first), future: [] };
 }
 
 export function applyEntry(

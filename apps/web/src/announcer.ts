@@ -5,6 +5,7 @@ import type {
 	Timers,
 	ViewStore,
 } from '@handwriting/core';
+import type { PageFullNotice } from './page-full-notice';
 import type { PreferencesStore } from './preferences-store';
 import { strings } from './strings';
 
@@ -38,6 +39,7 @@ export type AnnouncerOptions = {
 	readonly selection: SelectionController;
 	readonly preferences: PreferencesStore;
 	readonly view: ViewStore;
+	readonly pageFull: PageFullNotice;
 	readonly timers: Timers;
 };
 
@@ -69,7 +71,7 @@ function describeChange(
 }
 
 export function createAnnouncer(options: AnnouncerOptions): Announcer {
-	const { store, selection, preferences, view, timers } = options;
+	const { store, selection, preferences, view, pageFull, timers } = options;
 	const listeners = new Set<() => void>();
 	let committed = store.getSnapshot().document;
 	let snapshot: Announcement = {
@@ -146,6 +148,10 @@ export function createAnnouncer(options: AnnouncerOptions): Announcer {
 			singleKeys = next.singleKeys;
 			say(singleKeys ? strings.singleKeysOn : strings.singleKeysOff);
 		}
+	});
+
+	pageFull.subscribe(() => {
+		if (pageFull.getSnapshot()) say(strings.pageFull);
 	});
 
 	view.subscribe(() => {

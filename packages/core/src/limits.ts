@@ -1,15 +1,17 @@
 /**
- * Upper bounds enforced when a document is validated or loaded. They keep
- * untrusted or corrupt data from exhausting memory, and keep a document within
- * the roughly 5 MB that `localStorage` offers per origin. A stored sample
- * takes about 25 to 50 characters, so the sample and the text limits are of the same order.
+ * Upper bounds of a page, enforced when a document is validated or loaded, and
+ * by pasting and duplicating. They keep untrusted or corrupt data from
+ * exhausting memory, and leave room for a densely written page: 250,000
+ * samples are more than a quarter of an hour of the pen on the paper at
+ * 240 Hz. A stored sample takes about 25 to 60 characters, so a full page fits
+ * in the text limit. That is more than `localStorage` offers per origin.
  */
 export const LIMITS = {
-	maxElements: 5_000,
+	maxElements: 10_000,
 	maxSamplesPerElement: 10_000,
-	maxTotalSamples: 50_000,
+	maxTotalSamples: 250_000,
 	/** Length of the serialized JSON text, in characters. */
-	maxJsonLength: 4_000_000,
+	maxJsonLength: 16_000_000,
 	maxIdLength: 64,
 	/** A stroke wider than the canvas cannot be meaningful. */
 	maxStrokeWidth: 1024,
